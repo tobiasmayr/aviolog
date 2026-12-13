@@ -72,7 +72,8 @@ Server validates and rejects bad input before writing.
 
 ## Milestones
 
-- [ ] 1. Repo skeleton + schema + validation — Go server core, flight file model, tests
+- [x] 1. Repo skeleton + schema + validation — Go server core, flight file model, tests
+      (13 tests passing; `GET /api/flights` + `/api/health` smoke-tested; Go 1.27.5 installed at ~/.local/go)
 - [ ] 2. API + git commit/push — create-flight endpoint, bot commit identity, auto-push
 - [ ] 3. PWA client — list/detail/summary views, add-flight form, service worker
 - [ ] 4. Migration script — Sheets CSV export → markdown files
