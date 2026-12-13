@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/tobiasmayr/aviolog/logbook"
 )
 
 func git(t *testing.T, dir string, args ...string) string {
@@ -51,7 +53,7 @@ func newTestServer(t *testing.T, password string) (*server, string) {
 	t.Helper()
 	flightsDir, _ := newTestRepo(t)
 	s := &server{
-		store:   NewStore(flightsDir),
+		store:   logbook.NewStore(flightsDir),
 		git:     &Git{Root: flightsDir, Name: "bot", Email: "bot@example.com"},
 		auth:    NewAuth(password),
 		flights: flightsDir,

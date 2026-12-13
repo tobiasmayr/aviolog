@@ -19,11 +19,13 @@ mobile-ready, self-hosted PWA (read-only offline, writable online).
 ## Architecture
 
 ```
-aviolog/
-├── flights/                    # source of truth, one .md per flight
+aviolog/                        # code repository
+├── flights/                    # SEPARATE git repo (logbook), ignored by aviolog
 │   └── 2025/2025-03-14-c172-g-xxxx-lhr-egkk.md
 ├── web/                        # PWA client (preact + vite-plugin-pwa)
 ├── server/                     # Go binary: static files + API + git ops
+├── logbook/                    # importable flight model + store
+├── cmd/migrate/                # one-off Google Sheets CSV → markdown converter
 └── Dockerfile / docker-compose.yml
 ```
 
@@ -53,6 +55,12 @@ instrument_actual: 0
 instrument_simulated: 0
 conditions: [ILS approach x2, stalling, steep turns]   # AMC1 FCL.050(e)
 remarks: "..."
+# optional extras preserved from the source sheet:
+departure_time: "06:25"   # HH:MM zulu
+arrival_time: "07:30"
+takeoffs: 2
+landings: 2
+instructor: SMITH
 ```
 
 Required: date, departure, arrival, aircraft_type, registration, total.
@@ -82,8 +90,10 @@ Server validates and rejects bad input before writing.
        Auth: AVIOLOG_PASSWORD env → session cookie or bearer token, login at POST /api/login.
        18 tests passing; end-to-end smoke test against a throwaway repo + bare remote)
 - [ ] 3. PWA client — list/detail/summary views, add-flight form, service worker
-- [ ] 4. Migration script — Sheets CSV export → markdown files
-      (needs CSV export of the logbook; schema must be sanity-checked against real columns)
+- [x] 4. Migration script — Sheets CSV export → markdown files
+      (cmd/migrate; column mapping verified against the real export; flight model
+       refactored into importable logbook/ package; all flights imported into the
+       flights/ logbook repo, totals match the sheet exactly)
 - [ ] 5. Pi deployment — Dockerfile, compose, Tailscale setup notes, initial commit + push
 
 ## Configuration (server env vars)
@@ -96,5 +106,5 @@ Server validates and rejects bad input before writing.
 
 ## Open items
 
-- [ ] CSV export of the flight log (blocks milestone 4 only)
-- [ ] Private GitHub remote URL for auto-push (create it or provide the URL)
+- [x] CSV export of the flight log (received; `FlightLog - Logbook.csv`, gitignored)
+- [ ] Private GitHub remote for the logbook repo (create it or provide the URL)

@@ -11,13 +11,15 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/tobiasmayr/aviolog/logbook"
 )
 
 // server ties the flight store, git repo, and auth together.
 // The flights directory is itself the logbook git repository, kept separate
 // from the aviolog code repository.
 type server struct {
-	store   *Store
+	store   *logbook.Store
 	git     *Git
 	auth    *Auth
 	flights string // flights dir == logbook repo root, absolute
@@ -52,7 +54,7 @@ func main() {
 	email := envOr("AVIOLOG_GIT_EMAIL", "aviolog-bot@localhost")
 
 	s := &server{
-		store:   NewStore(absFlights),
+		store:   logbook.NewStore(absFlights),
 		git:     &Git{Root: absFlights, Name: name, Email: email},
 		auth:    NewAuth(os.Getenv("AVIOLOG_PASSWORD")),
 		flights: absFlights,
@@ -112,7 +114,7 @@ func (s *server) handleListFlights(w http.ResponseWriter, r *http.Request) {
 		log.Printf("warnings: %v", errs)
 	}
 	if flights == nil {
-		flights = []Flight{}
+		flights = []logbook.Flight{}
 	}
 	writeJSON(w, http.StatusOK, flights)
 }
@@ -132,7 +134,7 @@ func (s *server) handleGetFlight(w http.ResponseWriter, r *http.Request) {
 // the source of truth; a failed push is reported as a warning in the response
 // and retried by the next successful create.
 func (s *server) handleCreateFlight(w http.ResponseWriter, r *http.Request) {
-	var f Flight
+	var f logbook.Flight
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {

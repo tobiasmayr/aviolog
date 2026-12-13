@@ -1,4 +1,4 @@
-package main
+package logbook
 
 import (
 	"fmt"
@@ -76,12 +76,18 @@ func (s *Store) Save(f *Flight) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	name := FlightFilename(*f)
 	yearDir := filepath.Join(s.Root, f.Date.Format("2006"))
 	if err := os.MkdirAll(yearDir, 0o755); err != nil {
 		return "", err
 	}
+	// Disambiguate identical filenames (same day/route/aircraft, e.g. two
+	// legs on one day): append -2, -3, …
+	name := FlightFilename(*f)
 	path := filepath.Join(yearDir, name)
+	for i := 2; fileExists(path); i++ {
+		path = filepath.Join(yearDir, strings.TrimSuffix(name, ".md")+fmt.Sprintf("-%d.md", i))
+	}
+	f.ID = strings.TrimSuffix(filepath.Base(path), ".md")
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		return "", err
 	}
@@ -89,9 +95,13 @@ func (s *Store) Save(f *Flight) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	f.ID = strings.TrimSuffix(name, ".md")
 	f.Path = filepath.ToSlash(rel)
 	return f.Path, nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 // FlightFilename builds a conventional filename: <date>-<type>-<registration>-<dep>-<arr>.md
