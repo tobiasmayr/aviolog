@@ -94,7 +94,10 @@ Server validates and rejects bad input before writing.
       (cmd/migrate; column mapping verified against the real export; flight model
        refactored into importable logbook/ package; all flights imported into the
        flights/ logbook repo, totals match the sheet exactly)
-- [ ] 5. Pi deployment — Dockerfile, compose, Tailscale setup notes, initial commit + push
+- [x] 5. Pi deployment — Dockerfile, compose, Tailscale setup notes
+      (multi-stage Dockerfile: node → PWA, golang → server, alpine runtime with git;
+       compose binds loopback only, README documents tailscale serve + deploy-key push;
+       server auto-initialises the logbook repo on first start)
 
 ## Configuration (server env vars)
 

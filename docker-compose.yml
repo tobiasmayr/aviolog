@@ -1,0 +1,13 @@
+services:
+  aviolog:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Bind to loopback; reach it via Tailscale (see README.md).
+      - "127.0.0.1:8080:8080"
+    environment:
+      AVIOLOG_PASSWORD: ${AVIOLOG_PASSWORD:?set AVIOLOG_PASSWORD in .env}
+    volumes:
+      # /data holds the logbook git repository (data/flights) and the
+      # optional deploy key for pushing (data/.ssh/deploy_key).
+      - ./data:/data
