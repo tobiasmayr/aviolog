@@ -107,6 +107,16 @@ Server validates and rejects bad input before writing.
 | `AVIOLOG_GIT_NAME` | Bot commit author name (default `aviolog-bot`) |
 | `AVIOLOG_GIT_EMAIL` | Bot commit author email (default `aviolog-bot@localhost`) |
 
+## Backlog
+
+- [ ] **Logbook theme (wide screens):** second visual style — classic paper-logbook
+      look: one table row per flight, many columns (date, dep/arr + zulu times, type,
+      registration, total, dual, solo, PIC, night, IM, T/O, LND, XC, remarks),
+      alternating grey/white row stripes. Won't fit on a phone screen by design;
+      targets full HD and up. Default on small screens stays the current card view,
+      logbook table becomes the default on wide screens (media query; consider a
+      manual toggle in the header as well).
+
 ## Open items
 
 - [x] CSV export of the flight log (received; `FlightLog - Logbook.csv`, gitignored)
