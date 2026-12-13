@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -34,27 +35,44 @@ func (d FlightDate) MarshalYAML() (any, error) {
 	return d.Format("2006-01-02"), nil
 }
 
+func (d *FlightDate) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	t, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return fmt.Errorf("invalid date %q (want YYYY-MM-DD)", s)
+	}
+	d.Time = t
+	return nil
+}
+
+func (d FlightDate) MarshalJSON() ([]byte, error) {
+	return json.Marshal(d.Format("2006-01-02"))
+}
+
 // Flight is a single logbook entry. Fields follow EASA Part-FCL AMC1 FCL.050
 // (details of each flight + other conditions). Times are decimal hours.
 type Flight struct {
-	Date                FlightDate `yaml:"date"`
-	Departure           string     `yaml:"departure"`
-	Arrival             string     `yaml:"arrival"`
-	AircraftType        string     `yaml:"aircraft_type"`
-	Registration        string     `yaml:"registration"`
-	Total               float64    `yaml:"total"`
-	Dual                float64    `yaml:"dual,omitempty"`
-	Solo                float64    `yaml:"solo,omitempty"`
-	PIC                 float64    `yaml:"pic,omitempty"`
-	Night               float64    `yaml:"night,omitempty"`
-	InstrumentActual    float64    `yaml:"instrument_actual,omitempty"`
-	InstrumentSimulated float64    `yaml:"instrument_simulated,omitempty"`
-	Conditions          []string   `yaml:"conditions,omitempty"`
-	Remarks             string     `yaml:"remarks,omitempty"`
+	Date                FlightDate `yaml:"date" json:"date"`
+	Departure           string     `yaml:"departure" json:"departure"`
+	Arrival             string     `yaml:"arrival" json:"arrival"`
+	AircraftType        string     `yaml:"aircraft_type" json:"aircraft_type"`
+	Registration        string     `yaml:"registration" json:"registration"`
+	Total               float64    `yaml:"total" json:"total"`
+	Dual                float64    `yaml:"dual,omitempty" json:"dual,omitempty"`
+	Solo                float64    `yaml:"solo,omitempty" json:"solo,omitempty"`
+	PIC                 float64    `yaml:"pic,omitempty" json:"pic,omitempty"`
+	Night               float64    `yaml:"night,omitempty" json:"night,omitempty"`
+	InstrumentActual    float64    `yaml:"instrument_actual,omitempty" json:"instrument_actual,omitempty"`
+	InstrumentSimulated float64    `yaml:"instrument_simulated,omitempty" json:"instrument_simulated,omitempty"`
+	Conditions          []string   `yaml:"conditions,omitempty" json:"conditions,omitempty"`
+	Remarks             string     `yaml:"remarks,omitempty" json:"remarks,omitempty"`
 
 	// Derived, not part of the markdown.
-	ID   string `yaml:"-"` // filename without extension
-	Path string `yaml:"-"` // path relative to the flights root
+	ID   string `yaml:"-" json:"id,omitempty"`   // filename without extension
+	Path string `yaml:"-" json:"path,omitempty"` // path relative to the flights root
 }
 
 const (

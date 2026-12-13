@@ -32,6 +32,8 @@ aviolog/
 - `GET /api/flights` — parsed index of all flights
 - `GET /api/flights/:id` — full flight
 - `POST /api/flights` — validate against schema, write markdown, git commit (bot identity), auto-push to private remote
+- `POST /api/login` — password → session cookie (auth disabled when AVIOLOG_PASSWORD is unset)
+- Push failures don't block the commit; they're reported as a `warning` in the response and retried on the next write
 - `PUT/DELETE` — deferred to v2 (logbook semantics favour append-only)
 
 ### Flight schema (AMC1 FCL.050)
@@ -74,11 +76,23 @@ Server validates and rejects bad input before writing.
 
 - [x] 1. Repo skeleton + schema + validation — Go server core, flight file model, tests
       (13 tests passing; `GET /api/flights` + `/api/health` smoke-tested; Go 1.27.5 installed at ~/.local/go)
-- [ ] 2. API + git commit/push — create-flight endpoint, bot commit identity, auto-push
+- [x] 2. API + git commit/push — create-flight endpoint, bot commit identity, auto-push
+      (POST /api/flights validates → writes → commits as aviolog-bot → pushes to origin;
+       push failure is a warning in the response, retried on next write.
+       Auth: AVIOLOG_PASSWORD env → session cookie or bearer token, login at POST /api/login.
+       18 tests passing; end-to-end smoke test against a throwaway repo + bare remote)
 - [ ] 3. PWA client — list/detail/summary views, add-flight form, service worker
 - [ ] 4. Migration script — Sheets CSV export → markdown files
       (needs CSV export of the logbook; schema must be sanity-checked against real columns)
 - [ ] 5. Pi deployment — Dockerfile, compose, Tailscale setup notes, initial commit + push
+
+## Configuration (server env vars)
+
+| Var | Purpose |
+|---|---|
+| `AVIOLOG_PASSWORD` | Auth password; unset = auth disabled (dev only) |
+| `AVIOLOG_GIT_NAME` | Bot commit author name (default `aviolog-bot`) |
+| `AVIOLOG_GIT_EMAIL` | Bot commit author email (default `aviolog-bot@localhost`) |
 
 ## Open items
 
