@@ -23,6 +23,9 @@ func (s *Store) LoadAll() (flights []Flight, errs []error) {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".md") {
 			return err
 		}
+		if strings.EqualFold(d.Name(), "README.md") {
+			return nil // repo docs, not flights
+		}
 		data, err := os.ReadFile(path)
 		if err != nil {
 			errs = append(errs, err)
