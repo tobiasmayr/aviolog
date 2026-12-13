@@ -7,18 +7,20 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"time"
 )
 
 // server ties the flight store, git repo, and auth together.
+// The flights directory is itself the logbook git repository, kept separate
+// from the aviolog code repository.
 type server struct {
-	store    *Store
-	git      *Git
-	auth     *Auth
-	repoRoot string
-	flights  string // flights dir, absolute
+	store   *Store
+	git     *Git
+	auth    *Auth
+	flights string // flights dir == logbook repo root, absolute
 
 	mu sync.Mutex // serialises file writes + git operations
 }
@@ -26,34 +28,34 @@ type server struct {
 // main serves the flight log API. The PWA client (milestone 3) builds on this.
 func main() {
 	addr := flag.String("addr", ":8080", "listen address")
-	flightsDir := flag.String("flights", "flights", "flights directory")
-	repoRoot := flag.String("repo", ".", "git repository root")
+	flightsDir := flag.String("flights", "flights", "flights directory (logbook git repository)")
+	webDir := flag.String("web", "web/dist", "built PWA directory (empty disables)")
 	flag.Parse()
 
 	absFlights, err := filepath.Abs(*flightsDir)
 	if err != nil {
 		log.Fatal(err)
 	}
-	absRepo, err := filepath.Abs(*repoRoot)
-	if err != nil {
-		log.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(absRepo, ".git")); err != nil {
-		log.Fatalf("repo root %s does not look like a git repository", absRepo)
-	}
 	if err := os.MkdirAll(absFlights, 0o755); err != nil {
 		log.Fatal(err)
+	}
+	// Self-heal: initialise the logbook repository if missing, so a fresh
+	// checkout works. The remote still has to be configured by the user.
+	if _, err := os.Stat(filepath.Join(absFlights, ".git")); err != nil {
+		log.Printf("%s is not a git repository yet; running git init", absFlights)
+		if out, err := exec.Command("git", "init", "-b", "main", absFlights).CombinedOutput(); err != nil {
+			log.Fatalf("git init failed: %v: %s", err, out)
+		}
 	}
 
 	name := envOr("AVIOLOG_GIT_NAME", "aviolog-bot")
 	email := envOr("AVIOLOG_GIT_EMAIL", "aviolog-bot@localhost")
 
 	s := &server{
-		store:    NewStore(absFlights),
-		git:      &Git{Root: absRepo, Name: name, Email: email},
-		auth:     NewAuth(os.Getenv("AVIOLOG_PASSWORD")),
-		repoRoot: absRepo,
-		flights:  absFlights,
+		store:   NewStore(absFlights),
+		git:     &Git{Root: absFlights, Name: name, Email: email},
+		auth:    NewAuth(os.Getenv("AVIOLOG_PASSWORD")),
+		flights: absFlights,
 	}
 
 	mux := http.NewServeMux()
@@ -65,14 +67,26 @@ func main() {
 	mux.Handle("GET /api/flights/", s.auth.Middleware(http.HandlerFunc(s.handleGetFlight)))
 	mux.Handle("POST /api/flights", s.auth.Middleware(http.HandlerFunc(s.handleCreateFlight)))
 
+	// PWA client: static files with SPA fallback to index.html (hash routing).
+	if *webDir != "" {
+		if abs, err := filepath.Abs(*webDir); err == nil {
+			if info, err := os.Stat(abs); err == nil && info.IsDir() {
+				mux.Handle("GET /", spaHandler(abs))
+				log.Printf("serving PWA from %s", abs)
+			} else {
+				log.Printf("PWA directory %s not found; API only", *webDir)
+			}
+		}
+	}
+
 	srv := &http.Server{
 		Addr:         *addr,
 		Handler:      mux,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 60 * time.Second,
 	}
-	log.Printf("aviolog server listening on %s, flights root %s, repo %s (auth %s)",
-		*addr, absFlights, absRepo, authStatus(s.auth))
+	log.Printf("aviolog server listening on %s, logbook repo %s (auth %s)",
+		*addr, absFlights, authStatus(s.auth))
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
@@ -135,16 +149,12 @@ func (s *server) handleCreateFlight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Path of the new file relative to the repo root.
-	relToRepo, err := filepath.Rel(s.repoRoot, filepath.Join(s.flights, path))
-	if err != nil {
-		relToRepo = path
-	}
+	// path is already relative to the flights root, which is the repo root.
 	msg := fmt.Sprintf("flight: %s %s→%s %s %s (%.1fh)",
 		f.Date.Format("2006-01-02"), f.Departure, f.Arrival,
 		f.AircraftType, f.Registration, f.Total)
 
-	if err := s.git.Commit(relToRepo, msg); err != nil {
+	if err := s.git.Commit(path, msg); err != nil {
 		log.Printf("git commit failed: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{
 			"error": "flight saved but git commit failed: " + err.Error(),
@@ -164,6 +174,20 @@ func (s *server) handleCreateFlight(w http.ResponseWriter, r *http.Request) {
 		resp["warning"] = "no git remote configured; commit is local only"
 	}
 	writeJSON(w, http.StatusCreated, resp)
+}
+
+// spaHandler serves files from root, falling back to index.html for unknown
+// paths so client-side (hash) routing works on reload.
+func spaHandler(root string) http.Handler {
+	fileServer := http.FileServer(http.Dir(root))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := filepath.Join(root, filepath.Clean("/"+r.URL.Path))
+		if _, err := os.Stat(p); err != nil {
+			http.ServeFile(w, r, filepath.Join(root, "index.html"))
+			return
+		}
+		fileServer.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

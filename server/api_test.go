@@ -26,41 +26,37 @@ func git(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-// newTestRepo creates a git repo with a seed commit and a bare "remote".
-func newTestRepo(t *testing.T) (repo, remote string) {
+// newTestRepo creates the flights directory as its own git repo (the logbook
+// repository) with a seed commit and a bare "remote".
+func newTestRepo(t *testing.T) (flightsDir, remote string) {
 	t.Helper()
 	base := t.TempDir()
-	repo = filepath.Join(base, "repo")
+	flightsDir = filepath.Join(base, "flights")
 	remote = filepath.Join(base, "remote.git")
-	if err := os.MkdirAll(repo, 0o755); err != nil {
+	if err := os.MkdirAll(flightsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	git(t, repo, "init", "-b", "main")
-	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("seed\n"), 0o644); err != nil {
+	git(t, flightsDir, "init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(flightsDir, "seed.txt"), []byte("seed\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	git(t, repo, "add", "README.md")
-	git(t, repo, "commit", "-m", "seed")
-	git(t, repo, "init", "--bare", remote)
-	git(t, repo, "remote", "add", "origin", remote)
-	return repo, remote
+	git(t, flightsDir, "add", "seed.txt")
+	git(t, flightsDir, "commit", "-m", "seed")
+	git(t, flightsDir, "init", "--bare", remote)
+	git(t, flightsDir, "remote", "add", "origin", remote)
+	return flightsDir, remote
 }
 
 func newTestServer(t *testing.T, password string) (*server, string) {
 	t.Helper()
-	repo, _ := newTestRepo(t)
-	flightsDir := filepath.Join(repo, "flights")
-	if err := os.MkdirAll(flightsDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	flightsDir, _ := newTestRepo(t)
 	s := &server{
-		store:    NewStore(flightsDir),
-		git:      &Git{Root: repo, Name: "bot", Email: "bot@example.com"},
-		auth:     NewAuth(password),
-		repoRoot: repo,
-		flights:  flightsDir,
+		store:   NewStore(flightsDir),
+		git:     &Git{Root: flightsDir, Name: "bot", Email: "bot@example.com"},
+		auth:    NewAuth(password),
+		flights: flightsDir,
 	}
-	return s, repo
+	return s, flightsDir
 }
 
 func validFlightJSON() string {
@@ -159,7 +155,7 @@ func TestCreateFlightHandler(t *testing.T) {
 	}
 
 	// File exists on disk.
-	if _, err := os.Stat(filepath.Join(repo, "flights", "2025", id+".md")); err != nil {
+	if _, err := os.Stat(filepath.Join(repo, "2025", id+".md")); err != nil {
 		t.Fatalf("flight file missing: %v", err)
 	}
 	// And is committed.
@@ -199,13 +195,13 @@ func TestCreateFlightValidation(t *testing.T) {
 			}
 		})
 	}
-	// No files written for invalid requests.
-	entries, err := os.ReadDir(filepath.Join(repo, "flights"))
+	// No flight files written for invalid requests.
+	entries, err := os.ReadDir(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if e.IsDir() && e.Name() != "2025" {
+		if e.IsDir() && e.Name() != ".git" && e.Name() != "2025" {
 			t.Errorf("unexpected dir %q", e.Name())
 		}
 	}

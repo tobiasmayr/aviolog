@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -70,6 +71,13 @@ type Flight struct {
 	Conditions          []string   `yaml:"conditions,omitempty" json:"conditions,omitempty"`
 	Remarks             string     `yaml:"remarks,omitempty" json:"remarks,omitempty"`
 
+	// Optional extras preserved from the original logbook sheet.
+	DepartureTime string `yaml:"departure_time,omitempty" json:"departure_time,omitempty"` // HH:MM (z)
+	ArrivalTime   string `yaml:"arrival_time,omitempty" json:"arrival_time,omitempty"`     // HH:MM (z)
+	Takeoffs      int    `yaml:"takeoffs,omitempty" json:"takeoffs,omitempty"`
+	Landings      int    `yaml:"landings,omitempty" json:"landings,omitempty"`
+	Instructor    string `yaml:"instructor,omitempty" json:"instructor,omitempty"`
+
 	// Derived, not part of the markdown.
 	ID   string `yaml:"-" json:"id,omitempty"`   // filename without extension
 	Path string `yaml:"-" json:"path,omitempty"` // path relative to the flights root
@@ -80,6 +88,8 @@ const (
 	timeTolerance        = 0.05 // hours; rounding slack for breakdown sums
 	maxFlightHours       = 24.0
 )
+
+var clockRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
 // ParseFlight parses a markdown file with YAML frontmatter into a Flight.
 // Everything after the closing frontmatter delimiter is ignored here (the body
@@ -186,6 +196,21 @@ func (f *Flight) Validate() error {
 	if checkNonNeg("instrument_simulated", f.InstrumentSimulated) &&
 		f.Total > 0 && f.InstrumentSimulated > f.Total+timeTolerance {
 		add("instrument_simulated %.2f h exceeds total %.2f h", f.InstrumentSimulated, f.Total)
+	}
+
+	checkClock := func(name, v string) {
+		if v != "" && !clockRE.MatchString(v) {
+			add("%s %q must be HH:MM (24h, zulu)", name, v)
+		}
+	}
+	checkClock("departure_time", f.DepartureTime)
+	checkClock("arrival_time", f.ArrivalTime)
+
+	if f.Takeoffs < 0 {
+		add("takeoffs must not be negative")
+	}
+	if f.Landings < 0 {
+		add("landings must not be negative")
 	}
 
 	if len(errs) > 0 {

@@ -1,0 +1,18 @@
+# The logbook lives in its own git repository (nested), never committed here.
+flights/
+
+# Local data / exports
+*.csv
+
+# Go
+/server/aviolog
+/bin/
+
+# Node / web
+web/node_modules/
+web/dist/
+web/dev-dist/
+
+# Editor / OS
+.DS_Store
+*.swp
