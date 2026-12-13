@@ -39,29 +39,12 @@ function fmtHM(x) {
 
 // ---- views -----------------------------------------------------------------
 
-function FlightList({ flights, query, setQuery }) {
-  const q = query.trim().toLowerCase()
-  const shown = q
-    ? flights.filter((f) =>
-        [f.departure, f.arrival, f.aircraft_type, f.registration, f.remarks, ...(f.conditions || [])]
-          .join(' ')
-          .toLowerCase()
-          .includes(q)
-      )
-    : flights
-
+function FlightList({ flights }) {
   return (
     <div>
-      <input
-        class="search"
-        type="search"
-        placeholder="Search route, type, registration, remarks…"
-        value={query}
-        onInput={(e) => setQuery(e.target.value)}
-      />
-      {shown.length === 0 && <p class="empty">No flights found.</p>}
+      {flights.length === 0 && <p class="empty">No flights found.</p>}
       <ul class="flight-list">
-        {shown.map((f) => (
+        {flights.map((f) => (
           <li key={f.id}>
             <a href={`#/flight/${f.id}`}>
               <div class="flight-row-main">
@@ -82,6 +65,55 @@ function FlightList({ flights, query, setQuery }) {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+// Classic paper-logbook table view: one row per flight, many columns,
+// alternating grey/white stripes. Wide screens only (by default).
+function FlightTable({ flights }) {
+  const cell = (x) => (x ? fmtHM(x) : '')
+  const cols = [
+    'Date', 'Dep', 'T', 'Arr', 'T', 'Aircraft', 'Reg', 'Total', 'Dual', 'Solo',
+    'PIC', 'Night', 'IM', 'T/O', 'LND', 'XC', 'Remarks',
+  ]
+  return (
+    <div class="logbook-wrap">
+      <table class="logbook-table">
+        <caption>PILOT LOGBOOK — PPL (A)</caption>
+        <thead>
+          <tr>
+            {cols.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {flights.map((f) => (
+            <tr key={f.id} onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
+              <td>{f.date}</td>
+              <td>{f.departure}</td>
+              <td class="num">{f.departure_time || ''}</td>
+              <td>{f.arrival}</td>
+              <td class="num">{f.arrival_time || ''}</td>
+              <td>{f.aircraft_type}</td>
+              <td>{f.registration}</td>
+              <td class="num strong">{cell(f.total)}</td>
+              <td class="num">{cell(f.dual)}</td>
+              <td class="num">{cell(f.solo)}</td>
+              <td class="num">{cell(f.pic)}</td>
+              <td class="num">{cell(f.night)}</td>
+              <td class="num">{cell((f.instrument_actual || 0) + (f.instrument_simulated || 0))}</td>
+              <td class="num">{f.takeoffs || ''}</td>
+              <td class="num">{f.landings || ''}</td>
+              <td class="num">{(f.conditions || []).includes('XC') ? 'x' : ''}</td>
+              <td class="remarks" title={f.remarks || ''}>
+                {f.remarks || ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -367,6 +399,18 @@ export function App() {
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
   const [needsLogin, setNeedsLogin] = useState(false)
+  // Table view: default on wide screens, cards on small; user toggle wins
+  // (persisted in localStorage).
+  const [tableMode, setTableMode] = useState(() => {
+    const saved = localStorage.getItem('aviolog-table')
+    if (saved !== null) return saved === '1'
+    return window.matchMedia('(min-width: 1024px)').matches
+  })
+  const toggleTable = () =>
+    setTableMode((v) => {
+      localStorage.setItem('aviolog-table', v ? '0' : '1')
+      return !v
+    })
 
   const load = useCallback(() => {
     listFlights()
@@ -392,12 +436,37 @@ export function App() {
     view = flights ? <Summary flights={flights} /> : <p class="loading">Loading…</p>
   } else if (route === '#/add') {
     view = <AddFlight onSaved={() => { load(); window.location.hash = '#/' }} />
-  } else {
-    view = flights ? (
-      <FlightList flights={flights} query={query} setQuery={setQuery} />
-    ) : (
-      <p class="loading">Loading…</p>
+  } else if (flights) {
+    const q = query.trim().toLowerCase()
+    const shown = q
+      ? flights.filter((f) =>
+          [
+            f.departure,
+            f.arrival,
+            f.aircraft_type,
+            f.registration,
+            f.remarks,
+            ...(f.conditions || []),
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(q)
+        )
+      : flights
+    view = (
+      <div>
+        <input
+          class="search"
+          type="search"
+          placeholder="Search route, type, registration, remarks…"
+          value={query}
+          onInput={(e) => setQuery(e.target.value)}
+        />
+        {tableMode ? <FlightTable flights={shown} /> : <FlightList flights={shown} />}
+      </div>
     )
+  } else {
+    view = <p class="loading">Loading…</p>
   }
 
   return (
@@ -407,6 +476,13 @@ export function App() {
         <nav>
           <a href="#/" class={route === '#/' || route.startsWith('#/flight/') ? 'active' : ''}>Flights</a>
           <a href="#/summary" class={route === '#/summary' ? 'active' : ''}>Summary</a>
+          <button
+            class="view-toggle"
+            onClick={toggleTable}
+            title={tableMode ? 'Switch to card view' : 'Switch to logbook table view'}
+          >
+            {tableMode ? '▤ Cards' : '☷ Table'}
+          </button>
           <a href="#/add" class="add-btn">+ Add</a>
         </nav>
       </header>

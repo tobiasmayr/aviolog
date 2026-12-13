@@ -277,3 +277,78 @@ main {
   font-size: 0.9rem;
   margin: 0;
 }
+
+/* ---- logbook table theme (wide screens) ---- */
+
+.view-toggle {
+  border: 1px solid var(--surface-2);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.7rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.logbook-wrap {
+  overflow-x: auto;
+  border: 1px solid #8a8a8a;
+  background: #fff;
+}
+
+.logbook-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.85rem;
+  color: #111;
+}
+
+.logbook-table caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.logbook-table th,
+.logbook-table td {
+  border: 1px solid #b5b5b5;
+  padding: 0.28rem 0.45rem;
+  white-space: nowrap;
+}
+
+.logbook-table thead th {
+  background: #d9d9d9;
+  text-align: center;
+  font-weight: 600;
+}
+
+.logbook-table tbody tr:nth-child(odd) {
+  background: #ececec;
+}
+
+.logbook-table tbody tr:nth-child(even) {
+  background: #ffffff;
+}
+
+.logbook-table tbody tr:hover {
+  background: #dbe9f6;
+  cursor: pointer;
+}
+
+.logbook-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.logbook-table td.strong {
+  font-weight: 700;
+}
+
+.logbook-table td.remarks {
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

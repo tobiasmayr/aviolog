@@ -109,13 +109,14 @@ Server validates and rejects bad input before writing.
 
 ## Backlog
 
-- [ ] **Logbook theme (wide screens):** second visual style — classic paper-logbook
+- [x] **Logbook theme (wide screens):** second visual style — classic paper-logbook
       look: one table row per flight, many columns (date, dep/arr + zulu times, type,
       registration, total, dual, solo, PIC, night, IM, T/O, LND, XC, remarks),
       alternating grey/white row stripes. Won't fit on a phone screen by design;
       targets full HD and up. Default on small screens stays the current card view,
-      logbook table becomes the default on wide screens (media query; consider a
-      manual toggle in the header as well).
+      logbook table becomes the default on wide screens (≥1024px via
+      matchMedia; manual toggle in the header, preference persisted in
+      localStorage; click a row to open its detail view).
 
 ## Open items
 
