@@ -29,8 +29,12 @@ function useOnline() {
   return online
 }
 
-function fmtHours(x) {
-  return x ? x.toFixed(1) : '–'
+// Display helper: decimal hours -> H:MM (logbook convention).
+// Stored data stays decimal in the markdown files.
+function fmtHM(x) {
+  if (!x) return '–'
+  const total = Math.round(x * 60)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
 // ---- views -----------------------------------------------------------------
@@ -65,13 +69,13 @@ function FlightList({ flights, query, setQuery }) {
                 <span class="flight-route">
                   {f.departure} → {f.arrival}
                 </span>
-                <span class="flight-hours">{fmtHours(f.total)} h</span>
+                <span class="flight-hours">{fmtHM(f.total)}</span>
               </div>
               <div class="flight-row-sub">
                 <span>
                   {f.aircraft_type} {f.registration}
                 </span>
-                {f.night > 0 && <span class="badge">night {fmtHours(f.night)}</span>}
+                {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
                 {f.pic > 0 && <span class="badge">PIC</span>}
               </div>
             </a>
@@ -102,13 +106,13 @@ function FlightDetail({ id }) {
     ['Departure', flight.departure],
     ['Arrival', flight.arrival],
     ['Aircraft', `${flight.aircraft_type} ${flight.registration}`],
-    ['Total', `${fmtHours(flight.total)} h`],
-    ['Dual', `${fmtHours(flight.dual)} h`],
-    ['Solo', `${fmtHours(flight.solo)} h`],
-    ['PIC', `${fmtHours(flight.pic)} h`],
-    ['Night', `${fmtHours(flight.night)} h`],
-    ['Instrument (actual)', `${fmtHours(flight.instrument_actual)} h`],
-    ['Instrument (simulated)', `${fmtHours(flight.instrument_simulated)} h`],
+    ['Total', `${fmtHM(flight.total)}`],
+    ['Dual', `${fmtHM(flight.dual)}`],
+    ['Solo', `${fmtHM(flight.solo)}`],
+    ['PIC', `${fmtHM(flight.pic)}`],
+    ['Night', `${fmtHM(flight.night)}`],
+    ['Instrument (actual)', `${fmtHM(flight.instrument_actual)}`],
+    ['Instrument (simulated)', `${fmtHM(flight.instrument_simulated)}`],
   ]
 
   return (
@@ -188,12 +192,12 @@ function Summary({ flights }) {
               <tr key={t}>
                 <th>{t}</th>
                 <td>{s.count}</td>
-                <td>{s.total.toFixed(1)}</td>
-                <td>{s.dual.toFixed(1)}</td>
-                <td>{s.solo.toFixed(1)}</td>
-                <td>{s.pic.toFixed(1)}</td>
-                <td>{s.night.toFixed(1)}</td>
-                <td>{s.im.toFixed(1)}</td>
+                <td>{fmtHM(s.total)}</td>
+                <td>{fmtHM(s.dual)}</td>
+                <td>{fmtHM(s.solo)}</td>
+                <td>{fmtHM(s.pic)}</td>
+                <td>{fmtHM(s.night)}</td>
+                <td>{fmtHM(s.im)}</td>
               </tr>
             )
           })}
