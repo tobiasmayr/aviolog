@@ -170,6 +170,12 @@ function FlightDetail({ id }) {
         </tbody>
       </table>
       {flight.remarks && <p class="remarks">{flight.remarks}</p>}
+      {flight.notes && (
+        <p class="notes">
+          <span class="notes-label">Notes (private)</span>
+          {flight.notes}
+        </p>
+      )}
     </div>
   )
 }
@@ -254,6 +260,7 @@ const emptyForm = {
   instrument_simulated: '',
   conditions: '',
   remarks: '',
+  notes: '',
 }
 
 function AddFlight({ onSaved }) {
@@ -286,6 +293,7 @@ function AddFlight({ onSaved }) {
         ? form.conditions.split(',').map((s) => s.trim()).filter(Boolean)
         : [],
       remarks: form.remarks.trim(),
+      notes: form.notes.trim(),
     }
     try {
       const res = await createFlight(flight)
@@ -341,6 +349,10 @@ function AddFlight({ onSaved }) {
       <label>
         Remarks
         <textarea value={form.remarks} onInput={set('remarks')} rows="3" />
+      </label>
+      <label>
+        Notes (private)
+        <textarea value={form.notes} onInput={set('notes')} rows="3" />
       </label>
 
       <button type="submit" disabled={busy || !online}>
@@ -446,6 +458,7 @@ export function App() {
             f.aircraft_type,
             f.registration,
             f.remarks,
+            f.notes,
             ...(f.conditions || []),
           ]
             .join(' ')
@@ -458,7 +471,7 @@ export function App() {
         <input
           class="search"
           type="search"
-          placeholder="Search route, type, registration, remarks…"
+          placeholder="Search route, type, registration, remarks, notes…"
           value={query}
           onInput={(e) => setQuery(e.target.value)}
         />

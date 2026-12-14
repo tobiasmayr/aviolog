@@ -22,6 +22,7 @@ conditions:
   - ILS approach x2
   - stalling
 remarks: Refresher circuit practice.
+notes: Private note about the weather.
 ---
 
 Longer free-text notes go here.
@@ -52,6 +53,9 @@ func TestParseValid(t *testing.T) {
 	}
 	if f.Remarks != "Refresher circuit practice." {
 		t.Errorf("remarks wrong: %q", f.Remarks)
+	}
+	if f.Notes != "Private note about the weather." {
+		t.Errorf("notes wrong: %q", f.Notes)
 	}
 }
 

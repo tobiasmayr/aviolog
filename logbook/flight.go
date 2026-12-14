@@ -70,6 +70,7 @@ type Flight struct {
 	InstrumentSimulated float64    `yaml:"instrument_simulated,omitempty" json:"instrument_simulated,omitempty"`
 	Conditions          []string   `yaml:"conditions,omitempty" json:"conditions,omitempty"`
 	Remarks             string     `yaml:"remarks,omitempty" json:"remarks,omitempty"`
+	Notes               string     `yaml:"notes,omitempty" json:"notes,omitempty"` // private notes, never pushed to the logbook sheet
 
 	// Optional extras preserved from the original logbook sheet.
 	DepartureTime string `yaml:"departure_time,omitempty" json:"departure_time,omitempty"` // HH:MM (z)

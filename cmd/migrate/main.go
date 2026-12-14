@@ -148,15 +148,9 @@ func parseRow(row []string) (*logbook.Flight, error) {
 		f.Conditions = conditions
 	}
 
-	// Remarks: combine public remarks and private note.
-	var remarks []string
-	if r := cell(24); r != "" {
-		remarks = append(remarks, r)
-	}
-	if r := cell(25); r != "" {
-		remarks = append(remarks, r)
-	}
-	f.Remarks = strings.Join(remarks, " | ")
+	// Remarks and endorsements go to Remarks; the private note goes to Notes.
+	f.Remarks = cell(24)
+	f.Notes = cell(25)
 
 	return f, nil
 }

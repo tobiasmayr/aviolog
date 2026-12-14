@@ -54,7 +54,8 @@ night: 0.3               # night time
 instrument_actual: 0
 instrument_simulated: 0
 conditions: [ILS approach x2, stalling, steep turns]   # AMC1 FCL.050(e)
-remarks: "..."
+remarks: "..."               # public: route/condition/training notes
+notes: "..."                 # private notes (passengers, personal), never shown to third parties
 # optional extras preserved from the source sheet:
 departure_time: "06:25"   # HH:MM zulu
 arrival_time: "07:30"
@@ -126,3 +127,13 @@ Server validates and rejects bad input before writing.
       end-to-end: POST /api/flights → commit → remote. Note: server processes need
       SSH_AUTH_SOCK pointing at the user ssh-agent socket; docker deployment mounts
       the deploy key instead.
+
+## Notes column (private notes)
+
+- [x] Added `notes` field to the flight schema (alongside `remarks`), migrate tool
+      maps the sheet's "Private note" column to it instead of merging into remarks,
+      UI shows it in the add form and detail view (search covers both). Existing
+      flights split: 18 personal/passenger entries moved from remarks to notes;
+      mixed entries keep the public part in remarks. CSV export of the sheet is not
+      available on this machine, so the split was done by review (public =
+      route/training/condition notes, private = people and personal notes).

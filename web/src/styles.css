@@ -219,6 +219,25 @@ main {
   white-space: pre-wrap;
 }
 
+.notes {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0.8rem 0.9rem;
+  white-space: pre-wrap;
+  border-left: 3px solid var(--muted);
+  font-size: 0.9rem;
+}
+
+.notes-label {
+  display: block;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 0.3rem;
+}
+
 .muted {
   color: var(--muted);
 }
