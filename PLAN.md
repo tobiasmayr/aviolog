@@ -47,9 +47,10 @@ arrival: EGLL
 aircraft_type: C172
 registration: G-XXXX
 total: 1.2               # hours, decimal
-dual: 1.0                # breakdown: dual / solo / pic / other — flexible subset
-solo: 0
-pic: 1.0
+pic: 1.0                 # pilot function time breakdown: pic / copilot / dual / fi
+ copilot: 0                # (total = pic + copilot + dual + fi, validated)
+dual: 0
+fi: 0
 night: 0.3               # night time
 instrument_actual: 0
 instrument_simulated: 0
@@ -118,6 +119,16 @@ Server validates and rejects bad input before writing.
       logbook table becomes the default on wide screens (≥1024px via
       matchMedia; manual toggle in the header, preference persisted in
       localStorage; click a row to open its detail view).
+
+## Schema change: pilot function time fields
+
+- [x] Replaced the solo/pic breakdown with EASA pilot function fields:
+      `pic`, `copilot`, `dual`, `fi` (no `_time` suffix); `solo` dropped.
+      Validation now enforces total = pic + copilot + dual + fi (± rounding
+      tolerance). Migrate tool maps solo flights (name SELF + PIC tick) to
+      pic_time; dual flights to dual_time. Existing logbook: solo dropped
+      from 64 files, pic kept where it was set (solo flights), dual kept.
+      UI: table + summary + add form show PIC/CP/Dual/FI columns.
 
 ## Open items
 

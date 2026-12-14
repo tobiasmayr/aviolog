@@ -62,9 +62,10 @@ type Flight struct {
 	AircraftType        string     `yaml:"aircraft_type" json:"aircraft_type"`
 	Registration        string     `yaml:"registration" json:"registration"`
 	Total               float64    `yaml:"total" json:"total"`
-	Dual                float64    `yaml:"dual,omitempty" json:"dual,omitempty"`
-	Solo                float64    `yaml:"solo,omitempty" json:"solo,omitempty"`
 	PIC                 float64    `yaml:"pic,omitempty" json:"pic,omitempty"`
+	Copilot             float64    `yaml:"copilot,omitempty" json:"copilot,omitempty"`
+	Dual                float64    `yaml:"dual,omitempty" json:"dual,omitempty"`
+	FI                  float64    `yaml:"fi,omitempty" json:"fi,omitempty"`
 	Night               float64    `yaml:"night,omitempty" json:"night,omitempty"`
 	InstrumentActual    float64    `yaml:"instrument_actual,omitempty" json:"instrument_actual,omitempty"`
 	InstrumentSimulated float64    `yaml:"instrument_simulated,omitempty" json:"instrument_simulated,omitempty"`
@@ -174,18 +175,22 @@ func (f *Flight) Validate() error {
 		}
 		return true
 	}
-	if checkNonNeg("dual", f.Dual) && f.Total > 0 && f.Dual > f.Total+timeTolerance {
-		add("dual %.2f h exceeds total %.2f h", f.Dual, f.Total)
-	}
-	if checkNonNeg("solo", f.Solo) && f.Total > 0 && f.Solo > f.Total+timeTolerance {
-		add("solo %.2f h exceeds total %.2f h", f.Solo, f.Total)
-	}
 	if checkNonNeg("pic", f.PIC) && f.Total > 0 && f.PIC > f.Total+timeTolerance {
 		add("pic %.2f h exceeds total %.2f h", f.PIC, f.Total)
 	}
-	// dual and solo are disjoint operations; together they cannot exceed total.
-	if f.Total > 0 && f.Dual+f.Solo > f.Total+timeTolerance {
-		add("dual+solo %.2f h exceeds total %.2f h", f.Dual+f.Solo, f.Total)
+	if checkNonNeg("copilot", f.Copilot) && f.Total > 0 && f.Copilot > f.Total+timeTolerance {
+		add("copilot %.2f h exceeds total %.2f h", f.Copilot, f.Total)
+	}
+	if checkNonNeg("dual", f.Dual) && f.Total > 0 && f.Dual > f.Total+timeTolerance {
+		add("dual %.2f h exceeds total %.2f h", f.Dual, f.Total)
+	}
+	if checkNonNeg("fi", f.FI) && f.Total > 0 && f.FI > f.Total+timeTolerance {
+		add("fi %.2f h exceeds total %.2f h", f.FI, f.Total)
+	}
+	// pilot function times must sum to total (AMC1 FCL.050).
+	if f.Total > 0 && f.PIC+f.Copilot+f.Dual+f.FI > f.Total+timeTolerance {
+		add("pic+copilot+dual+fi %.2f h exceeds total %.2f h",
+			f.PIC+f.Copilot+f.Dual+f.FI, f.Total)
 	}
 	if checkNonNeg("night", f.Night) && f.Total > 0 && f.Night > f.Total+timeTolerance {
 		add("night %.2f h exceeds total %.2f h", f.Night, f.Total)

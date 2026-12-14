@@ -70,7 +70,7 @@ func validFlightJSON() string {
 		"registration": "G-ABCD",
 		"total": 1.2,
 		"dual": 1.0,
-		"pic": 1.2,
+		"pic": 0.2,
 		"conditions": ["ILS approach x2"],
 		"remarks": "test flight"
 	}`

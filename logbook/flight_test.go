@@ -16,7 +16,7 @@ aircraft_type: C172
 registration: G-ABCD
 total: 1.2
 dual: 1.0
-pic: 1.2
+pic: 0.2
 night: 0.3
 conditions:
   - ILS approach x2
@@ -117,9 +117,10 @@ func TestValidateBreakdownConsistency(t *testing.T) {
 		noErr bool
 	}{
 		{"dual over total", func(f *Flight) { f.Dual = 1.5 }, "dual", false},
-		{"solo over total", func(f *Flight) { f.Solo = 1.5 }, "solo", false},
 		{"pic over total", func(f *Flight) { f.PIC = 1.5 }, "pic", false},
-		{"dual+solo over total", func(f *Flight) { f.Dual = 0.8; f.Solo = 0.5 }, "dual+solo", false},
+		{"copilot over total", func(f *Flight) { f.Copilot = 1.5 }, "copilot", false},
+		{"fi over total", func(f *Flight) { f.FI = 1.5 }, "fi", false},
+		{"breakdown over total", func(f *Flight) { f.PIC = 0.6; f.Dual = 0.6 }, "pic+copilot+dual+fi", false},
 		{"night over total", func(f *Flight) { f.Night = 1.2 }, "night", false},
 		{"negative total", func(f *Flight) { f.Total = -1 }, "total", false},
 		{"total over cap", func(f *Flight) { f.Total = 30 }, "cap", false},

@@ -120,11 +120,12 @@ func parseRow(row []string) (*logbook.Flight, error) {
 	}
 
 	// Pilot function marks -> time breakdown.
+	// PIC is only set for solo flights (dual flights get dual_time; the
+	// sheet's PIC tick on dual flights is not recorded separately).
 	name := cell(11)
-	if mark(18) { // PIC
-		f.PIC = total
-		if strings.EqualFold(name, "SELF") || name == "" {
-			f.Solo = total
+	if strings.EqualFold(name, "SELF") || name == "" {
+		if mark(18) { // PIC
+			f.PIC = total
 		}
 	}
 	if mark(21) { // Dual

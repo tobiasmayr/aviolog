@@ -74,8 +74,8 @@ function FlightList({ flights }) {
 function FlightTable({ flights }) {
   const cell = (x) => (x ? fmtHM(x) : '')
   const cols = [
-    'Date', 'Dep', 'T', 'Arr', 'T', 'Aircraft', 'Reg', 'Total', 'Dual', 'Solo',
-    'PIC', 'Night', 'IM', 'T/O', 'LND', 'XC', 'Remarks',
+    'Date', 'Dep', 'T', 'Arr', 'T', 'Aircraft', 'Reg', 'Total', 'PIC', 'CP',
+    'Dual', 'FI', 'Night', 'IM', 'T/O', 'LND', 'XC', 'Remarks',
   ]
   return (
     <div class="logbook-wrap">
@@ -99,9 +99,10 @@ function FlightTable({ flights }) {
               <td>{f.aircraft_type}</td>
               <td>{f.registration}</td>
               <td class="num strong">{cell(f.total)}</td>
-              <td class="num">{cell(f.dual)}</td>
-              <td class="num">{cell(f.solo)}</td>
               <td class="num">{cell(f.pic)}</td>
+              <td class="num">{cell(f.copilot)}</td>
+              <td class="num">{cell(f.dual)}</td>
+              <td class="num">{cell(f.fi)}</td>
               <td class="num">{cell(f.night)}</td>
               <td class="num">{cell((f.instrument_actual || 0) + (f.instrument_simulated || 0))}</td>
               <td class="num">{f.takeoffs || ''}</td>
@@ -139,9 +140,10 @@ function FlightDetail({ id }) {
     ['Arrival', flight.arrival],
     ['Aircraft', `${flight.aircraft_type} ${flight.registration}`],
     ['Total', `${fmtHM(flight.total)}`],
-    ['Dual', `${fmtHM(flight.dual)}`],
-    ['Solo', `${fmtHM(flight.solo)}`],
     ['PIC', `${fmtHM(flight.pic)}`],
+    ['Co-pilot', `${fmtHM(flight.copilot)}`],
+    ['Dual', `${fmtHM(flight.dual)}`],
+    ['FI', `${fmtHM(flight.fi)}`],
     ['Night', `${fmtHM(flight.night)}`],
     ['Instrument (actual)', `${fmtHM(flight.instrument_actual)}`],
     ['Instrument (simulated)', `${fmtHM(flight.instrument_simulated)}`],
@@ -186,18 +188,20 @@ function Summary({ flights }) {
     const t = (byType[f.aircraft_type] ??= {
       count: 0,
       total: 0,
-      dual: 0,
-      solo: 0,
       pic: 0,
+      copilot: 0,
+      dual: 0,
+      fi: 0,
       night: 0,
       im: 0,
       ims: 0,
     })
     t.count++
     t.total += f.total
-    t.dual += f.dual || 0
-    t.solo += f.solo || 0
     t.pic += f.pic || 0
+    t.copilot += f.copilot || 0
+    t.dual += f.dual || 0
+    t.fi += f.fi || 0
     t.night += f.night || 0
     t.im += f.instrument_actual || 0
     t.ims += f.instrument_simulated || 0
@@ -216,9 +220,10 @@ function Summary({ flights }) {
             <th>Type</th>
             <th>Flights</th>
             <th>Total</th>
-            <th>Dual</th>
-            <th>Solo</th>
             <th>PIC</th>
+            <th>CP</th>
+            <th>Dual</th>
+            <th>FI</th>
             <th>Night</th>
             <th>IM</th>
           </tr>
@@ -231,9 +236,10 @@ function Summary({ flights }) {
                 <th>{t}</th>
                 <td>{s.count}</td>
                 <td>{fmtHM(s.total)}</td>
-                <td>{fmtHM(s.dual)}</td>
-                <td>{fmtHM(s.solo)}</td>
                 <td>{fmtHM(s.pic)}</td>
+                <td>{fmtHM(s.copilot)}</td>
+                <td>{fmtHM(s.dual)}</td>
+                <td>{fmtHM(s.fi)}</td>
                 <td>{fmtHM(s.night)}</td>
                 <td>{fmtHM(s.im)}</td>
               </tr>
@@ -252,9 +258,10 @@ const emptyForm = {
   aircraft_type: '',
   registration: '',
   total: '',
-  dual: '',
-  solo: '',
   pic: '',
+  copilot: '',
+  dual: '',
+  fi: '',
   night: '',
   instrument_actual: '',
   instrument_simulated: '',
@@ -283,9 +290,10 @@ function AddFlight({ onSaved }) {
       aircraft_type: form.aircraft_type.trim(),
       registration: form.registration.trim().toUpperCase(),
       total: num(form.total),
-      dual: num(form.dual),
-      solo: num(form.solo),
       pic: num(form.pic),
+      copilot: num(form.copilot),
+      dual: num(form.dual),
+      fi: num(form.fi),
       night: num(form.night),
       instrument_actual: num(form.instrument_actual),
       instrument_simulated: num(form.instrument_simulated),
@@ -334,11 +342,14 @@ function AddFlight({ onSaved }) {
       </div>
       <div class="row">
         {field('Total (h)', 'total', { type: 'number', step: '0.1', min: '0.1', required: true })}
+        {field('PIC (h)', 'pic', { type: 'number', step: '0.1', min: '0' })}
+      </div>
+      <div class="row">
+        {field('Co-pilot (h)', 'copilot', { type: 'number', step: '0.1', min: '0' })}
         {field('Dual (h)', 'dual', { type: 'number', step: '0.1', min: '0' })}
       </div>
       <div class="row">
-        {field('Solo (h)', 'solo', { type: 'number', step: '0.1', min: '0' })}
-        {field('PIC (h)', 'pic', { type: 'number', step: '0.1', min: '0' })}
+        {field('FI (h)', 'fi', { type: 'number', step: '0.1', min: '0' })}
       </div>
       <div class="row">
         {field('Night (h)', 'night', { type: 'number', step: '0.1', min: '0' })}
