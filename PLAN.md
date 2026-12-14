@@ -121,4 +121,8 @@ Server validates and rejects bad input before writing.
 ## Open items
 
 - [x] CSV export of the flight log (received; `FlightLog - Logbook.csv`, gitignored)
-- [ ] Private GitHub remote for the logbook repo (create it or provide the URL)
+- [x] Private GitHub remote for the logbook repo configured in flights/ (URL intentionally
+      not recorded in this repo), all history pushed; server auto-push verified
+      end-to-end: POST /api/flights → commit → remote. Note: server processes need
+      SSH_AUTH_SOCK pointing at the user ssh-agent socket; docker deployment mounts
+      the deploy key instead.
