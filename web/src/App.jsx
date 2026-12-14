@@ -75,7 +75,7 @@ function FlightTable({ flights }) {
   const cell = (x) => (x ? fmtHM(x) : '')
   const cols = [
     'Date', 'Dep', 'T', 'Arr', 'T', 'Aircraft', 'Reg', 'Total', 'PIC', 'CP',
-    'Dual', 'FI', 'Night', 'IM', 'T/O', 'LND', 'XC', 'Remarks',
+    'Dual', 'FI', 'Night', 'IM', 'T/O', 'LND', 'XC', 'Remarks', 'Notes',
   ]
   return (
     <div class="logbook-wrap">
@@ -110,6 +110,9 @@ function FlightTable({ flights }) {
               <td class="num">{(f.conditions || []).includes('XC') ? 'x' : ''}</td>
               <td class="remarks" title={f.remarks || ''}>
                 {f.remarks || ''}
+              </td>
+              <td class="notes-cell" title={f.notes || ''}>
+                {f.notes || ''}
               </td>
             </tr>
           ))}

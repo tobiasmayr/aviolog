@@ -213,18 +213,11 @@ main {
 }
 
 .remarks {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 0.8rem 0.9rem;
   white-space: pre-wrap;
 }
 
 .notes {
-  background: var(--surface);
-  border-radius: var(--radius);
-  padding: 0.8rem 0.9rem;
   white-space: pre-wrap;
-  border-left: 3px solid var(--muted);
   font-size: 0.9rem;
 }
 
@@ -366,7 +359,8 @@ main {
   font-weight: 700;
 }
 
-.logbook-table td.remarks {
+.logbook-table td.remarks,
+.logbook-table td.notes-cell {
   max-width: 24ch;
   overflow: hidden;
   text-overflow: ellipsis;
