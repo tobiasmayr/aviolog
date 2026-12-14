@@ -60,7 +60,7 @@ function FlightList({ flights }) {
                 </span>
                 {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
                 {f.pic > 0 && <span class="badge">PIC</span>}
-                {(f.conditions || []).includes('XC') && <span class="badge badge-xc">XC</span>}
+                {f.departure !== f.arrival && <span class="badge badge-xc">XC</span>}
               </div>
             </a>
           </li>
@@ -111,7 +111,7 @@ function FlightTable({ flights }) {
         </thead>
         <tbody>
           {flights.map((f) => {
-            const xc = (f.conditions || []).includes('XC')
+            const xc = f.departure !== f.arrival
             return (
               <tr key={f.id} onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
                 {cols.map((c) => (
@@ -189,12 +189,6 @@ function FlightDetail({ id }) {
               <td>{v}</td>
             </tr>
           ))}
-          {(flight.conditions || []).length > 0 && (
-            <tr>
-              <th>Conditions</th>
-              <td>{flight.conditions.join(', ')}</td>
-            </tr>
-          )}
         </tbody>
       </table>
       {flight.remarks && <p class="remarks">{flight.remarks}</p>}
@@ -291,7 +285,6 @@ const emptyForm = {
   night: '',
   instrument_actual: '',
   instrument_simulated: '',
-  conditions: '',
   remarks: '',
   notes: '',
 }
@@ -323,9 +316,6 @@ function AddFlight({ onSaved }) {
       night: num(form.night),
       instrument_actual: num(form.instrument_actual),
       instrument_simulated: num(form.instrument_simulated),
-      conditions: form.conditions
-        ? form.conditions.split(',').map((s) => s.trim()).filter(Boolean)
-        : [],
       remarks: form.remarks.trim(),
       notes: form.notes.trim(),
     }
@@ -382,7 +372,6 @@ function AddFlight({ onSaved }) {
         {field('IM actual (h)', 'instrument_actual', { type: 'number', step: '0.1', min: '0' })}
       </div>
       {field('IM simulated (h)', 'instrument_simulated', { type: 'number', step: '0.1', min: '0' })}
-      {field('Conditions (comma separated)', 'conditions', { placeholder: 'ILS approach x2, stalling' })}
       <label>
         Remarks
         <textarea value={form.remarks} onInput={set('remarks')} rows="3" />
@@ -496,7 +485,6 @@ export function App() {
             f.registration,
             f.remarks,
             f.notes,
-            ...(f.conditions || []),
           ]
             .join(' ')
             .toLowerCase()

@@ -138,16 +138,8 @@ func parseRow(row []string) (*logbook.Flight, error) {
 		f.Night = total
 	}
 
-	var conditions []string
-	if mark(17) {
-		conditions = append(conditions, "IFR")
-	}
-	if mark(23) {
-		conditions = append(conditions, "XC")
-	}
-	if len(conditions) > 0 {
-		f.Conditions = conditions
-	}
+	// XC is not a condition — it just means departure != arrival airport,
+	// so it is not stored at all (the client derives it).
 
 	// Remarks and endorsements go to Remarks; the private note goes to Notes.
 	f.Remarks = cell(24)

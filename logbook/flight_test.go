@@ -18,9 +18,6 @@ total: 1.2
 dual: 1.0
 pic: 0.2
 night: 0.3
-conditions:
-  - ILS approach x2
-  - stalling
 remarks: Refresher circuit practice.
 notes: Private note about the weather.
 ---
@@ -47,9 +44,6 @@ func TestParseValid(t *testing.T) {
 	}
 	if f.Total != 1.2 || f.Dual != 1.0 || f.Night != 0.3 {
 		t.Errorf("times wrong: %+v", f)
-	}
-	if len(f.Conditions) != 2 || f.Conditions[0] != "ILS approach x2" {
-		t.Errorf("conditions wrong: %v", f.Conditions)
 	}
 	if f.Remarks != "Refresher circuit practice." {
 		t.Errorf("remarks wrong: %q", f.Remarks)
@@ -172,7 +166,7 @@ func TestMarshalRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("roundtrip parse failed: %v", err)
 	}
-	if f2.Total != f.Total || !f2.Date.Time.Equal(f.Date.Time) || len(f2.Conditions) != len(f.Conditions) {
+	if f2.Total != f.Total || !f2.Date.Time.Equal(f.Date.Time) {
 		t.Errorf("roundtrip mismatch:\nold %+v\nnew %+v", f, f2)
 	}
 }

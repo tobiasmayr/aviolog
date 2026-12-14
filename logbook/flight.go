@@ -69,7 +69,6 @@ type Flight struct {
 	Night               float64    `yaml:"night,omitempty" json:"night,omitempty"`
 	InstrumentActual    float64    `yaml:"instrument_actual,omitempty" json:"instrument_actual,omitempty"`
 	InstrumentSimulated float64    `yaml:"instrument_simulated,omitempty" json:"instrument_simulated,omitempty"`
-	Conditions          []string   `yaml:"conditions,omitempty" json:"conditions,omitempty"`
 	Remarks             string     `yaml:"remarks,omitempty" json:"remarks,omitempty"`
 	Notes               string     `yaml:"notes,omitempty" json:"notes,omitempty"` // private notes, never pushed to the logbook sheet
 
