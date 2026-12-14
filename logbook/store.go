@@ -52,7 +52,9 @@ func (s *Store) LoadAll() (flights []Flight, errs []error) {
 		if !flights[i].Date.Time.Equal(flights[j].Date.Time) {
 			return flights[i].Date.Time.After(flights[j].Date.Time)
 		}
-		return flights[i].ID > flights[j].ID
+		// Same day: ascending ID keeps the day's original order (the -2
+		// suffix sorts after the first leg, so leg 1 comes first).
+		return flights[i].ID < flights[j].ID
 	})
 	return flights, errs
 }
