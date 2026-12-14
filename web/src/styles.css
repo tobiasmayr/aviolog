@@ -161,6 +161,11 @@ main {
   font-size: 0.75rem;
 }
 
+.badge-xc {
+  background: #f3e8c8; /* muted yellow */
+  color: #6b5d1f;
+}
+
 .empty,
 .loading {
   color: var(--muted);

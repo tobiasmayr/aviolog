@@ -60,6 +60,7 @@ function FlightList({ flights }) {
                 </span>
                 {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
                 {f.pic > 0 && <span class="badge">PIC</span>}
+                {(f.conditions || []).includes('XC') && <span class="badge badge-xc">XC</span>}
               </div>
             </a>
           </li>
@@ -75,7 +76,7 @@ function FlightTable({ flights }) {
   const cell = (x) => (x ? fmtHM(x) : '')
   const cols = [
     'Date', 'Dep', 'T', 'Arr', 'T', 'Aircraft', 'Reg', 'Total', 'PIC', 'CP',
-    'Dual', 'FI', 'Night', 'IM', 'T/O', 'LND', 'XC', 'Remarks', 'Notes',
+    'Dual', 'FI', 'Night', 'IM', 'T/O', 'LND', 'Remarks', 'Notes',
   ]
   return (
     <div class="logbook-wrap">
@@ -89,33 +90,35 @@ function FlightTable({ flights }) {
           </tr>
         </thead>
         <tbody>
-          {flights.map((f) => (
-            <tr key={f.id} onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
-              <td>{f.date}</td>
-              <td>{f.departure}</td>
-              <td class="num">{f.departure_time || ''}</td>
-              <td>{f.arrival}</td>
-              <td class="num">{f.arrival_time || ''}</td>
-              <td>{f.aircraft_type}</td>
-              <td>{f.registration}</td>
-              <td class="num strong">{cell(f.total)}</td>
-              <td class="num">{cell(f.pic)}</td>
-              <td class="num">{cell(f.copilot)}</td>
-              <td class="num">{cell(f.dual)}</td>
-              <td class="num">{cell(f.fi)}</td>
-              <td class="num">{cell(f.night)}</td>
-              <td class="num">{cell((f.instrument_actual || 0) + (f.instrument_simulated || 0))}</td>
-              <td class="num">{f.takeoffs || ''}</td>
-              <td class="num">{f.landings || ''}</td>
-              <td class="num">{(f.conditions || []).includes('XC') ? 'x' : ''}</td>
-              <td class="remarks" title={f.remarks || ''}>
-                {f.remarks || ''}
-              </td>
-              <td class="notes-cell" title={f.notes || ''}>
-                {f.notes || ''}
-              </td>
-            </tr>
-          ))}
+          {flights.map((f) => {
+            const xc = (f.conditions || []).includes('XC')
+            return (
+              <tr key={f.id} onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
+                <td>{f.date}</td>
+                <td class={xc ? 'strong' : ''}>{f.departure}</td>
+                <td class="num">{f.departure_time || ''}</td>
+                <td class={xc ? 'strong' : ''}>{f.arrival}</td>
+                <td class="num">{f.arrival_time || ''}</td>
+                <td>{f.aircraft_type}</td>
+                <td>{f.registration}</td>
+                <td class="num strong">{cell(f.total)}</td>
+                <td class="num">{cell(f.pic)}</td>
+                <td class="num">{cell(f.copilot)}</td>
+                <td class="num">{cell(f.dual)}</td>
+                <td class="num">{cell(f.fi)}</td>
+                <td class="num">{cell(f.night)}</td>
+                <td class="num">{cell((f.instrument_actual || 0) + (f.instrument_simulated || 0))}</td>
+                <td class="num">{f.takeoffs || ''}</td>
+                <td class="num">{f.landings || ''}</td>
+                <td class="remarks" title={f.remarks || ''}>
+                  {f.remarks || ''}
+                </td>
+                <td class="notes-cell" title={f.notes || ''}>
+                  {f.notes || ''}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
