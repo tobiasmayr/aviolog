@@ -74,18 +74,38 @@ function FlightList({ flights }) {
 // alternating grey/white stripes. Wide screens only (by default).
 function FlightTable({ flights }) {
   const cell = (x) => (x ? fmtHM(x) : '')
+  // Columns whose values are empty for every flight shown are hidden.
   const cols = [
-    'Date', 'Dep', 'T', 'Arr', 'T', 'Aircraft', 'Reg', 'Total', 'PIC', 'CP',
-    'Dual', 'FI', 'Night', 'IM', 'T/O', 'LND', 'Remarks', 'Notes',
-  ]
+    { h: 'Date', get: (f) => f.date },
+    { h: 'Dep', get: (f) => f.departure },
+    { h: 'T', get: (f) => f.departure_time },
+    { h: 'Arr', get: (f) => f.arrival },
+    { h: 'T', get: (f) => f.arrival_time },
+    { h: 'Aircraft', get: (f) => f.aircraft_type },
+    { h: 'Reg', get: (f) => f.registration },
+    { h: 'Total', get: (f) => f.total, num: true, strong: true },
+    { h: 'PIC', get: (f) => f.pic, num: true },
+    { h: 'CP', get: (f) => f.copilot, num: true },
+    { h: 'Dual', get: (f) => f.dual, num: true },
+    { h: 'FI', get: (f) => f.fi, num: true },
+    { h: 'Night', get: (f) => f.night, num: true },
+    { h: 'IM', get: (f) => (f.instrument_actual || 0) + (f.instrument_simulated || 0), num: true },
+    { h: 'T/O', get: (f) => f.takeoffs, num: true },
+    { h: 'LND', get: (f) => f.landings, num: true },
+    { h: 'Remarks', get: (f) => f.remarks },
+    { h: 'Notes', get: (f) => f.notes },
+  ].filter((c) => flights.some((f) => c.get(f)))
+
+  const cellFor = (c, f) => (c.num ? cell(c.get(f)) : c.get(f) || '')
+
   return (
     <div class="logbook-wrap">
       <table class="logbook-table">
         <caption>PILOT LOGBOOK — PPL (A)</caption>
         <thead>
           <tr>
-            {cols.map((h) => (
-              <th key={h}>{h}</th>
+            {cols.map((c) => (
+              <th key={c.h}>{c.h}</th>
             ))}
           </tr>
         </thead>
@@ -94,28 +114,21 @@ function FlightTable({ flights }) {
             const xc = (f.conditions || []).includes('XC')
             return (
               <tr key={f.id} onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
-                <td>{f.date}</td>
-                <td class={xc ? 'strong' : ''}>{f.departure}</td>
-                <td class="num">{f.departure_time || ''}</td>
-                <td class={xc ? 'strong' : ''}>{f.arrival}</td>
-                <td class="num">{f.arrival_time || ''}</td>
-                <td>{f.aircraft_type}</td>
-                <td>{f.registration}</td>
-                <td class="num strong">{cell(f.total)}</td>
-                <td class="num">{cell(f.pic)}</td>
-                <td class="num">{cell(f.copilot)}</td>
-                <td class="num">{cell(f.dual)}</td>
-                <td class="num">{cell(f.fi)}</td>
-                <td class="num">{cell(f.night)}</td>
-                <td class="num">{cell((f.instrument_actual || 0) + (f.instrument_simulated || 0))}</td>
-                <td class="num">{f.takeoffs || ''}</td>
-                <td class="num">{f.landings || ''}</td>
-                <td class="remarks" title={f.remarks || ''}>
-                  {f.remarks || ''}
-                </td>
-                <td class="notes-cell" title={f.notes || ''}>
-                  {f.notes || ''}
-                </td>
+                {cols.map((c) => (
+                  <td
+                    key={c.h}
+                    class={[
+                      c.num ? 'num' : '',
+                      c.strong ? 'strong' : '',
+                      c.h === 'Remarks' ? 'remarks' : '',
+                      c.h === 'Notes' ? 'notes-cell' : '',
+                      ((c.h === 'Dep' || c.h === 'Arr') && xc) ? 'strong' : '',
+                    ].filter(Boolean).join(' ')}
+                    title={c.h === 'Remarks' || c.h === 'Notes' ? cellFor(c, f) : undefined}
+                  >
+                    {cellFor(c, f)}
+                  </td>
+                ))}
               </tr>
             )
           })}
@@ -140,20 +153,27 @@ function FlightDetail({ id }) {
   if (error) return <p class="error">{error}</p>
   if (!flight) return <p class="loading">Loading…</p>
 
+  // Rows with no value (undefined/null/'' or 0 hours) are hidden; total and
+  // the always-present basics are never dropped.
   const rows = [
     ['Date', flight.date],
     ['Departure', flight.departure],
     ['Arrival', flight.arrival],
     ['Aircraft', `${flight.aircraft_type} ${flight.registration}`],
     ['Total', `${fmtHM(flight.total)}`],
-    ['PIC', `${fmtHM(flight.pic)}`],
-    ['Co-pilot', `${fmtHM(flight.copilot)}`],
-    ['Dual', `${fmtHM(flight.dual)}`],
-    ['FI', `${fmtHM(flight.fi)}`],
-    ['Night', `${fmtHM(flight.night)}`],
-    ['Instrument (actual)', `${fmtHM(flight.instrument_actual)}`],
-    ['Instrument (simulated)', `${fmtHM(flight.instrument_simulated)}`],
-  ]
+    ['PIC', fmtHM(flight.pic)],
+    ['Co-pilot', fmtHM(flight.copilot)],
+    ['Dual', fmtHM(flight.dual)],
+    ['FI', fmtHM(flight.fi)],
+    ['Night', fmtHM(flight.night)],
+    ['Instrument (actual)', fmtHM(flight.instrument_actual)],
+    ['Instrument (simulated)', fmtHM(flight.instrument_simulated)],
+    ['Takeoffs', flight.takeoffs],
+    ['Landings', flight.landings],
+    ['Departure time', flight.departure_time],
+    ['Arrival time', flight.arrival_time],
+    ['Instructor', flight.instructor],
+  ].filter(([k, v]) => k === 'Total' || (v !== undefined && v !== null && v !== '' && v !== 0 && v !== '–'))
 
   return (
     <div>
