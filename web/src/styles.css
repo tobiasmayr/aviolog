@@ -97,14 +97,17 @@ nav a.add-btn {
 
 main {
   margin-top: 0.5rem;
-  /* The only scrollable region: table content scrolls here, header stays. */
+  /* Fills the viewport; the view containers inside handle their own
+     scrolling (fixed viewport: the page never scrolls). */
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 /* View containers: flex columns so the table wrapper can fill the
-   remaining height and scroll inside itself (fixed viewport). */
+   remaining height and scroll inside itself (fixed viewport). The search
+   bar (flights view) stays fixed above the scrolling table. */
 .flights-view,
 .summary-view {
   display: flex;
@@ -113,7 +116,9 @@ main {
   min-height: 0;
 }
 
-
+.flights-view .search {
+  flex: none;
+}
 
 .search {
   width: 100%;

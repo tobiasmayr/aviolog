@@ -41,7 +41,7 @@ function fmtHM(x) {
 
 function FlightList({ flights }) {
   return (
-    <div>
+    <div class="summary-wrap">
       {flights.length === 0 && <p class="empty">No flights found.</p>}
       <ul class="flight-list">
         {flights.map((f) => (
