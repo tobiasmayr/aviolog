@@ -236,6 +236,18 @@ main {
   width: 100%;
 }
 
+/* Alternating row stripes on the table views (summary + logbook table),
+   reusing the second surface color. Not applied to the flight detail view. */
+.summary-table tbody tr:nth-child(even) td,
+.flight-table tbody tr:nth-child(even) td {
+  background: var(--surface-2);
+}
+
+/* The total row keeps its own background above the stripes. */
+.summary-table tbody tr.total-row td {
+  background: var(--surface-2);
+}
+
 .summary-table .sticky-col {
   position: sticky;
   left: 0;
