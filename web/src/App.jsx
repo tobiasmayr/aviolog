@@ -84,7 +84,7 @@ function FlightTable({ flights }) {
     { h: 'Aircraft', get: (f) => f.aircraft_type },
     { h: 'Reg', get: (f) => f.registration },
     { h: 'Total', get: (f) => f.total, num: true, strong: true },
-    { h: 'PIC', get: (f) => f.pic, num: true },
+    { h: 'PIC', get: (f) => f.pic, num: true, picName: true },
     { h: 'CP', get: (f) => f.copilot, num: true },
     { h: 'Dual', get: (f) => f.dual, num: true },
     { h: 'FI', get: (f) => f.fi, num: true },
@@ -94,9 +94,15 @@ function FlightTable({ flights }) {
     { h: 'LND', get: (f) => f.landings, count: true },
     { h: 'Remarks', get: (f) => f.remarks },
     { h: 'Notes', get: (f) => f.notes },
-  ].filter((c) => flights.some((f) => c.get(f)))
+  ].filter((c) => flights.some((f) => (c.picName ? (f.pic || f.instructor) : c.get(f))))
 
-  const cellFor = (c, f) => (c.count ? (c.get(f) || '') : c.num ? cell(c.get(f)) : c.get(f) || '')
+  const cellFor = (c, f) => {
+    if (c.count) return c.get(f) || ''
+    // PIC column: show the time for PIC flights, else the PIC's name
+    // (the instructor) for dual flights.
+    if (c.picName) return f.pic ? cell(f.pic) : (f.instructor || '')
+    return c.num ? cell(c.get(f)) : c.get(f) || ''
+  }
 
   return (
     <div class="summary-wrap">
