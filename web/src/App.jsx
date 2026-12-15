@@ -99,13 +99,12 @@ function FlightTable({ flights }) {
   const cellFor = (c, f) => (c.num ? cell(c.get(f)) : c.get(f) || '')
 
   return (
-    <div class="logbook-wrap">
-      <table class="logbook-table">
-        <caption>PILOT LOGBOOK — PPL (A)</caption>
+    <div class="summary-wrap">
+      <table class="detail flight-table">
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.h}>{c.h}</th>
+              <th key={c.h} class={c.num ? 'num' : ''}>{c.h}</th>
             ))}
           </tr>
         </thead>
@@ -113,7 +112,7 @@ function FlightTable({ flights }) {
           {flights.map((f) => {
             const xc = f.departure !== f.arrival
             return (
-              <tr key={f.id} onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
+              <tr key={f.id} class="flight-row" onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
                 {cols.map((c) => (
                   <td
                     key={c.h}

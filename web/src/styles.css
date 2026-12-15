@@ -325,68 +325,25 @@ main {
   margin: 0;
 }
 
-/* ---- logbook table theme (wide screens) ---- */
+/* ---- logbook table theme (wide screens): same table style as summary ---- */
 
-.logbook-wrap {
-  overflow-x: auto;
-  border: 1px solid #8a8a8a;
-  background: #fff;
-}
-
-.logbook-table {
-  border-collapse: collapse;
-  width: 100%;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 0.85rem;
-  color: #111;
-}
-
-.logbook-table caption {
-  caption-side: top;
-  text-align: left;
-  padding: 0.4rem 0.5rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
-.logbook-table th,
-.logbook-table td {
-  border: 1px solid #b5b5b5;
-  padding: 0.28rem 0.45rem;
-  white-space: nowrap;
-}
-
-.logbook-table thead th {
-  background: #d9d9d9;
-  text-align: center;
-  font-weight: 600;
-}
-
-.logbook-table tbody tr:nth-child(odd) {
-  background: #ececec;
-}
-
-.logbook-table tbody tr:nth-child(even) {
-  background: #ffffff;
-}
-
-.logbook-table tbody tr:hover {
-  background: #dbe9f6;
-  cursor: pointer;
-}
-
-.logbook-table td.num {
+.flight-table td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.logbook-table td.strong {
+.flight-table th.num {
+  text-align: right;
+}
+
+.flight-table td.strong {
   font-weight: 700;
 }
 
-.logbook-table td.remarks,
-.logbook-table td.notes-cell {
+.flight-table td.remarks,
+.flight-table td.notes-cell {
   max-width: 24ch;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
