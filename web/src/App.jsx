@@ -215,6 +215,7 @@ function Summary({ flights }) {
       night: 0,
       im: 0,
       ims: 0,
+      landings: 0,
     })
     t.count++
     t.total += f.total
@@ -225,6 +226,21 @@ function Summary({ flights }) {
     t.night += f.night || 0
     t.im += f.instrument_actual || 0
     t.ims += f.instrument_simulated || 0
+    t.landings += f.landings || 0
+  }
+  // Totals across all types, for the footer row.
+  const grand = { count: 0, total: 0, pic: 0, copilot: 0, dual: 0, fi: 0, night: 0, im: 0, ims: 0, landings: 0 }
+  for (const t of Object.values(byType)) {
+    grand.count += t.count
+    grand.total += t.total
+    grand.pic += t.pic
+    grand.copilot += t.copilot
+    grand.dual += t.dual
+    grand.fi += t.fi
+    grand.night += t.night
+    grand.im += t.im
+    grand.ims += t.ims
+    grand.landings += t.landings
   }
   const types = Object.keys(byType).sort()
 
@@ -246,6 +262,7 @@ function Summary({ flights }) {
             <th>FI</th>
             <th>Night</th>
             <th>IM</th>
+            <th>LND</th>
           </tr>
         </thead>
         <tbody>
@@ -262,9 +279,22 @@ function Summary({ flights }) {
                 <td>{fmtHM(s.fi)}</td>
                 <td>{fmtHM(s.night)}</td>
                 <td>{fmtHM(s.im)}</td>
+                <td>{s.landings || ''}</td>
               </tr>
             )
           })}
+          <tr class="total-row">
+            <th>Total</th>
+            <td>{grand.count}</td>
+            <td>{fmtHM(grand.total)}</td>
+            <td>{fmtHM(grand.pic)}</td>
+            <td>{fmtHM(grand.copilot)}</td>
+            <td>{fmtHM(grand.dual)}</td>
+            <td>{fmtHM(grand.fi)}</td>
+            <td>{fmtHM(grand.night)}</td>
+            <td>{fmtHM(grand.im)}</td>
+            <td>{grand.landings || ''}</td>
+          </tr>
         </tbody>
       </table>
     </div>

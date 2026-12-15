@@ -217,6 +217,14 @@ main {
   width: auto;
 }
 
+.detail tr.total-row th,
+.detail tr.total-row td {
+  background: var(--surface-2);
+  font-weight: 700;
+  border-top: 2px solid var(--line);
+  border-bottom: none;
+}
+
 .remarks {
   white-space: pre-wrap;
 }
