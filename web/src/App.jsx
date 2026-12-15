@@ -244,7 +244,7 @@ function Summary({ flights }) {
   const types = Object.keys(byType).sort()
 
   return (
-    <div>
+    <div class="summary-view">
       <h2>Summary by aircraft type</h2>
       <p class="muted">
         {flights.length} flights · logbook totals per AMC1 FCL.050 summary
@@ -523,7 +523,7 @@ export function App() {
         )
       : flights
     view = (
-      <div>
+      <div class="flights-view">
         <input
           class="search"
           type="search"

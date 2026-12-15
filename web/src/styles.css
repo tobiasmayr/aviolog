@@ -103,6 +103,18 @@ main {
   overflow: auto;
 }
 
+/* View containers: flex columns so the table wrapper can fill the
+   remaining height and scroll inside itself (fixed viewport). */
+.flights-view,
+.summary-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+
+
 .search {
   width: 100%;
   padding: 0.65rem 0.9rem;
@@ -239,10 +251,13 @@ main {
   border-bottom: none;
 }
 
-/* Table wrapper: horizontal scroll for wide tables; the sticky title row
-   sticks to the top of the scrolling main area. */
+/* Table wrapper: scrolls both ways for wide tables; the sticky title row
+   (top) and first column (left) stick inside this container. Fills the
+   remaining height so the table area scrolls, not the page. */
 .summary-wrap {
-  overflow-x: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   border-radius: var(--radius);
 }
 
@@ -265,6 +280,12 @@ main {
 
 .summary-table tr.total-row .sticky-col {
   background: var(--surface-2);
+}
+
+/* The title row's first cell sticks both top and left. */
+.summary-table thead .sticky-col {
+  z-index: 3;
+  background: var(--surface);
 }
 
 .remarks {
