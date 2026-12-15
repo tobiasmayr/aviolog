@@ -221,8 +221,30 @@ main {
 .detail tr.total-row td {
   background: var(--surface-2);
   font-weight: 700;
-  border-top: 2px solid var(--line);
+  border-top: 2px solid var(--muted);
   border-bottom: none;
+}
+
+/* Summary table: fits the screen width, scrolls horizontally, first column
+   stays pinned while scrolling. */
+.summary-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius);
+}
+
+.summary-table {
+  width: 100%;
+}
+
+.summary-table .sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.summary-table tr.total-row .sticky-col {
+  background: var(--surface-2);
 }
 
 .remarks {

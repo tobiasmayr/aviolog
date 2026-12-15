@@ -250,53 +250,55 @@ function Summary({ flights }) {
       <p class="muted">
         {flights.length} flights · logbook totals per AMC1 FCL.050 summary
       </p>
-      <table class="detail">
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Flights</th>
-            <th>Total</th>
-            <th>PIC</th>
-            <th>CP</th>
-            <th>Dual</th>
-            <th>FI</th>
-            <th>Night</th>
-            <th>IM</th>
-            <th>LND</th>
-          </tr>
+      <div class="summary-wrap">
+        <table class="detail summary-table">
+          <thead>
+            <tr>
+              <th class="sticky-col">Type</th>
+              <th>Flights</th>
+              <th>Total</th>
+              <th>PIC</th>
+              <th>CP</th>
+              <th>Dual</th>
+              <th>FI</th>
+              <th>Night</th>
+              <th>IM</th>
+              <th>LND</th>
+            </tr>
         </thead>
         <tbody>
-          {types.map((t) => {
-            const s = byType[t]
-            return (
-              <tr key={t}>
-                <th>{t}</th>
-                <td>{s.count}</td>
-                <td>{fmtHM(s.total)}</td>
-                <td>{fmtHM(s.pic)}</td>
-                <td>{fmtHM(s.copilot)}</td>
-                <td>{fmtHM(s.dual)}</td>
-                <td>{fmtHM(s.fi)}</td>
-                <td>{fmtHM(s.night)}</td>
-                <td>{fmtHM(s.im)}</td>
-                <td>{s.landings || ''}</td>
-              </tr>
-            )
-          })}
-          <tr class="total-row">
-            <th>Total</th>
-            <td>{grand.count}</td>
-            <td>{fmtHM(grand.total)}</td>
-            <td>{fmtHM(grand.pic)}</td>
-            <td>{fmtHM(grand.copilot)}</td>
-            <td>{fmtHM(grand.dual)}</td>
-            <td>{fmtHM(grand.fi)}</td>
-            <td>{fmtHM(grand.night)}</td>
-            <td>{fmtHM(grand.im)}</td>
-            <td>{grand.landings || ''}</td>
-          </tr>
-        </tbody>
-      </table>
+            {types.map((t) => {
+              const s = byType[t]
+              return (
+                <tr key={t}>
+                  <th class="sticky-col">{t}</th>
+                  <td>{s.count}</td>
+                  <td>{fmtHM(s.total)}</td>
+                  <td>{fmtHM(s.pic)}</td>
+                  <td>{fmtHM(s.copilot)}</td>
+                  <td>{fmtHM(s.dual)}</td>
+                  <td>{fmtHM(s.fi)}</td>
+                  <td>{fmtHM(s.night)}</td>
+                  <td>{fmtHM(s.im)}</td>
+                  <td>{s.landings || ''}</td>
+                </tr>
+              )
+            })}
+            <tr class="total-row">
+              <th class="sticky-col">Total</th>
+              <td>{grand.count}</td>
+              <td>{fmtHM(grand.total)}</td>
+              <td>{fmtHM(grand.pic)}</td>
+              <td>{fmtHM(grand.copilot)}</td>
+              <td>{fmtHM(grand.dual)}</td>
+              <td>{fmtHM(grand.fi)}</td>
+              <td>{fmtHM(grand.night)}</td>
+              <td>{fmtHM(grand.im)}</td>
+              <td>{grand.landings || ''}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
