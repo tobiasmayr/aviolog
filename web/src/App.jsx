@@ -544,15 +544,22 @@ export function App() {
       <header>
         <a class="brand" href="#/">✈ Aviolog</a>
         <nav>
-          <a href="#/" class={route === '#/' || route.startsWith('#/flight/') ? 'active' : ''}>Flights</a>
-          <a href="#/summary" class={route === '#/summary' ? 'active' : ''}>Summary</a>
-          <button
-            class="view-toggle"
-            onClick={toggleTable}
+          <a
+            href="#/"
+            class={route === '#/' || route.startsWith('#/flight/') ? 'active' : ''}
+            onClick={(e) => {
+              // Already on the flights page: toggle the view mode instead of
+              // navigating again.
+              if (route === '#/' || route.startsWith('#/flight/')) {
+                e.preventDefault()
+                toggleTable()
+              }
+            }}
             title={tableMode ? 'Switch to card view' : 'Switch to logbook table view'}
           >
-            {tableMode ? '▤ Cards' : '☷ Table'}
-          </button>
+            Flights{tableMode ? ' ☷' : ' ▤'}
+          </a>
+          <a href="#/summary" class={route === '#/summary' ? 'active' : ''}>Summary</a>
           <a href="#/add" class="add-btn">+ Add</a>
         </nav>
       </header>

@@ -327,16 +327,6 @@ main {
 
 /* ---- logbook table theme (wide screens) ---- */
 
-.view-toggle {
-  border: 1px solid var(--surface-2);
-  background: var(--surface);
-  color: var(--muted);
-  border-radius: var(--radius);
-  padding: 0.4rem 0.7rem;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
 .logbook-wrap {
   overflow-x: auto;
   border: 1px solid #8a8a8a;
