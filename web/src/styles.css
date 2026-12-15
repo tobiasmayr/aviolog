@@ -34,7 +34,14 @@ body {
 .app {
   max-width: 720px;
   margin: 0 auto;
-  padding: 0 1rem 4rem;
+  padding: 0 1rem 1rem;
+  /* Fixed viewport: the page itself never scrolls; only the table content
+     scrolls inside its container. */
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 header {
@@ -42,10 +49,9 @@ header {
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 0;
-  position: sticky;
-  top: 0;
   background: var(--bg);
   z-index: 10;
+  flex: none;
 }
 
 .brand {
@@ -91,6 +97,10 @@ nav a.add-btn {
 
 main {
   margin-top: 0.5rem;
+  /* The only scrollable region: table content scrolls here, header stays. */
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .search {
@@ -229,10 +239,10 @@ main {
   border-bottom: none;
 }
 
-/* Table wrapper: columns don't wrap (nowrap), so the table is as wide as
-   needed and the page scrolls horizontally; the sticky header sticks to the
-   viewport. */
+/* Table wrapper: horizontal scroll for wide tables; the sticky title row
+   sticks to the top of the scrolling main area. */
 .summary-wrap {
+  overflow-x: auto;
   border-radius: var(--radius);
 }
 
