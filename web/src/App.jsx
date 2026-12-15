@@ -43,36 +43,29 @@ function FlightList({ flights }) {
   return (
     <div>
       {flights.length === 0 && <p class="empty">No flights found.</p>}
-      <table class="detail flight-table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Route</th>
-            <th>Aircraft</th>
-            <th>Total</th>
-            <th>Night</th>
-            <th>PIC</th>
-            <th>XC</th>
-          </tr>
-        </thead>
-        <tbody>
-          {flights.map((f) => (
-            <tr
-              key={f.id}
-              class="flight-row"
-              onClick={() => (window.location.hash = `#/flight/${f.id}`)}
-            >
-              <td>{f.date}</td>
-              <td class="strong">{f.departure} → {f.arrival}</td>
-              <td>{f.aircraft_type} {f.registration}</td>
-              <td>{fmtHM(f.total)}</td>
-              <td>{f.night > 0 ? fmtHM(f.night) : ''}</td>
-              <td>{f.pic > 0 ? 'PIC' : ''}</td>
-              <td>{f.departure !== f.arrival ? <span class="badge badge-xc">XC</span> : ''}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <ul class="flight-list">
+        {flights.map((f) => (
+          <li key={f.id}>
+            <a href={`#/flight/${f.id}`}>
+              <div class="flight-row-main">
+                <span class="flight-date">{f.date}</span>
+                <span class="flight-route">
+                  {f.departure} → {f.arrival}
+                </span>
+                <span class="flight-hours">{fmtHM(f.total)}</span>
+              </div>
+              <div class="flight-row-sub">
+                <span>
+                  {f.aircraft_type} {f.registration}
+                </span>
+                {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
+                {f.pic > 0 && <span class="badge">PIC</span>}
+                {f.departure !== f.arrival && <span class="badge badge-xc">XC</span>}
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
