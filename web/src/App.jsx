@@ -548,9 +548,14 @@ export function App() {
             href="#/"
             class={route === '#/' || route.startsWith('#/flight/') ? 'active' : ''}
             onClick={(e) => {
-              // Already on the flights page: toggle the view mode instead of
-              // navigating again.
-              if (route === '#/' || route.startsWith('#/flight/')) {
+              // On a flight detail: close it and go back to the list.
+              if (route.startsWith('#/flight/')) {
+                e.preventDefault()
+                window.location.hash = '#/'
+                return
+              }
+              // Already on the flights page: toggle the view mode.
+              if (route === '#/') {
                 e.preventDefault()
                 toggleTable()
               }
