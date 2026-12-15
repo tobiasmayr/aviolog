@@ -189,7 +189,6 @@ main {
   border-collapse: collapse;
   background: var(--surface);
   border-radius: var(--radius);
-  overflow: hidden;
 }
 
 .detail th,
@@ -198,6 +197,7 @@ main {
   padding: 0.55rem 0.9rem;
   border-bottom: 1px solid var(--surface-2);
   font-size: 0.95rem;
+  white-space: nowrap;
 }
 
 .detail th {
@@ -215,6 +215,10 @@ main {
   color: var(--text);
   font-weight: 600;
   width: auto;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
 }
 
 .detail tr.total-row th,
@@ -225,10 +229,10 @@ main {
   border-bottom: none;
 }
 
-/* Summary table: fits the screen width, scrolls horizontally, first column
-   stays pinned while scrolling. */
+/* Table wrapper: columns don't wrap (nowrap), so the table is as wide as
+   needed and the page scrolls horizontally; the sticky header sticks to the
+   viewport. */
 .summary-wrap {
-  overflow-x: auto;
   border-radius: var(--radius);
 }
 
