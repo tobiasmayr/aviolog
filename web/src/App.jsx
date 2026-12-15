@@ -90,13 +90,13 @@ function FlightTable({ flights }) {
     { h: 'FI', get: (f) => f.fi, num: true },
     { h: 'Night', get: (f) => f.night, num: true },
     { h: 'IM', get: (f) => (f.instrument_actual || 0) + (f.instrument_simulated || 0), num: true },
-    { h: 'T/O', get: (f) => f.takeoffs, num: true },
-    { h: 'LND', get: (f) => f.landings, num: true },
+    { h: 'T/O', get: (f) => f.takeoffs, count: true },
+    { h: 'LND', get: (f) => f.landings, count: true },
     { h: 'Remarks', get: (f) => f.remarks },
     { h: 'Notes', get: (f) => f.notes },
   ].filter((c) => flights.some((f) => c.get(f)))
 
-  const cellFor = (c, f) => (c.num ? cell(c.get(f)) : c.get(f) || '')
+  const cellFor = (c, f) => (c.count ? (c.get(f) || '') : c.num ? cell(c.get(f)) : c.get(f) || '')
 
   return (
     <div class="summary-wrap">
@@ -104,7 +104,7 @@ function FlightTable({ flights }) {
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.h} class={c.num ? 'num' : ''}>{c.h}</th>
+              <th key={c.h} class={c.num || c.count ? 'num' : ''}>{c.h}</th>
             ))}
           </tr>
         </thead>
@@ -117,7 +117,7 @@ function FlightTable({ flights }) {
                   <td
                     key={c.h}
                     class={[
-                      c.num ? 'num' : '',
+                      c.num || c.count ? 'num' : '',
                       c.strong ? 'strong' : '',
                       c.h === 'Remarks' ? 'remarks' : '',
                       c.h === 'Notes' ? 'notes-cell' : '',
