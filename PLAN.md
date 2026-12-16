@@ -15,6 +15,7 @@ mobile-ready, self-hosted PWA (read-only offline, writable online).
 | Access | Tailscale only (`http://<pi>.<tailnet>.ts.net`, optional `tailscale cert` for HTTPS) |
 | Backup | Auto-push to private GitHub remote after each commit |
 | Corrections | New commits; git history is the audit trail |
+| Client-side variant | **Building** a serverless/shareable form: PWA → GitHub directly (fine-grained PAT), no backend, host static PWA on Pages; each user authorizes their own logbook repo. See "Client-side (serverless) direction" below. |
 
 ## Architecture
 
@@ -148,3 +149,39 @@ Server validates and rejects bad input before writing.
       mixed entries keep the public part in remarks. CSV export of the sheet is not
       available on this machine, so the split was done by review (public =
       route/training/condition notes, private = people and personal notes).
+
+## Client-side (serverless) direction
+
+**Decision:** build a serverless, shareable Aviolog — the PWA talks to GitHub
+directly with **no backend of ours**. Each user authorizes with a fine-grained
+PAT scoped to their own logbook repo; the app reads/writes flights via the
+GitHub Contents API. Host the static PWA on GitHub Pages and share the URL;
+anyone can connect their own repo.
+
+- **Auth:** fine-grained PAT, not OAuth. The OAuth/device-flow exchange can't run
+  in a browser (`github.com` sends no CORS headers; only `api.github.com` does),
+  so a "Connect GitHub" button would need a backend. A fine-grained PAT is the
+  browser-only credential — narrower than classic `repo` scope (single repo,
+  Contents permission only).
+- **Validated:** the read path works end-to-end in a browser — PAT → GitHub tree
+  + contents API → base64/UTF-8 → frontmatter parse → render (verified against
+  the live logbook repo).
+
+### Next milestones
+
+- [ ] **Write path** — commit a flight via Contents `PUT` (read → edit → commit
+      round-trip); handle sha-on-update, commit authorship, conflict rejection.
+- [ ] **Port logbook logic to JS** — schema + validation (`total = pic + copilot +
+      dual + fi`, required fields) and frontmatter parse/render, replacing the Go
+      `logbook` package client-side.
+- [ ] **Integrate into the PWA** — list/detail/add/summary driven by the GitHub API
+      instead of the Go API; PAT onboarding UI.
+- [ ] **GitHub Pages deploy** — build + publish the static PWA; shareable URL.
+
+### Open questions
+
+- **Relationship to the self-hosted Go server:** replace, or keep both (server =
+  self-hosted form, client-side = shareable form)? The schema/validation is
+  reusable across both.
+- **Multi-device conflicts:** same repo edited from two devices — Contents `PUT`
+  rejects on sha mismatch (clean failure), but the UX for resolving is TBD.
