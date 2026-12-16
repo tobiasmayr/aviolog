@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useState, useEffect, useCallback } from 'preact/hooks'
-import { listFlights, getFlight, createFlight, login } from './api.js'
+import { listFlights, getFlight, createFlight, setConfig, clearConfig } from './api.js'
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -425,8 +425,10 @@ function AddFlight({ onSaved }) {
   )
 }
 
-function Login({ onDone }) {
-  const [password, setPassword] = useState('')
+function ConnectGitHub({ onDone }) {
+  const [pat, setPat] = useState('')
+  const [repo, setRepo] = useState('')
+  const [showPat, setShowPat] = useState(false)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -435,10 +437,12 @@ function Login({ onDone }) {
     setBusy(true)
     setError(null)
     try {
-      await login(password)
+      setConfig({ pat: pat.trim(), repo: repo.trim() })
+      await listFlights() // validate the credentials by loading the logbook
       onDone()
     } catch (err) {
-      setError(err.status === 401 ? 'Wrong password.' : err.message)
+      clearConfig()
+      setError(err.message)
     } finally {
       setBusy(false)
     }
@@ -446,20 +450,40 @@ function Login({ onDone }) {
 
   return (
     <form class="add-form" onSubmit={submit}>
-      <h2>Sign in</h2>
+      <h2>Connect GitHub</h2>
+      <p class="muted">
+        Serverless logbook — this app talks to GitHub directly, no backend. Paste a
+        fine-grained PAT scoped to your logbook repo (Contents: Read &amp; write)
+        and the repo as <code>owner/repo</code>. Stored only in this browser.
+      </p>
       {error && <p class="error">{error}</p>}
       <label>
-        Password
+        Fine-grained PAT
         <input
-          type="password"
-          value={password}
-          onInput={(e) => setPassword(e.target.value)}
-          autocomplete="current-password"
+          type={showPat ? 'text' : 'password'}
+          value={pat}
+          onInput={(e) => setPat(e.target.value)}
+          placeholder="github_pat_…"
+          autocomplete="off"
           autofocus
         />
       </label>
-      <button type="submit" disabled={busy}>
-        {busy ? '…' : 'Sign in'}
+      <label class="check">
+        <input type="checkbox" checked={showPat} onInput={(e) => setShowPat(e.target.checked)} />{' '}
+        show token
+      </label>
+      <label>
+        Logbook repo
+        <input
+          type="text"
+          value={repo}
+          onInput={(e) => setRepo(e.target.value)}
+          placeholder="owner/my-flight-log"
+          autocomplete="off"
+        />
+      </label>
+      <button type="submit" disabled={busy || !pat.trim() || !repo.trim()}>
+        {busy ? 'Connecting…' : 'Connect'}
       </button>
     </form>
   )
@@ -504,7 +528,7 @@ export function App() {
 
   let view
   if (needsLogin) {
-    view = <Login onDone={load} />
+    view = <ConnectGitHub onDone={load} />
   } else if (route.startsWith('#/flight/')) {
     view = <FlightDetail id={route.slice('#/flight/'.length)} />
   } else if (route === '#/summary') {
