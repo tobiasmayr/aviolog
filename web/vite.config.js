@@ -24,36 +24,12 @@ export default defineConfig({
       },
       workbox: {
         // Hash-routed SPA: every route is served by the precached shell.
+        // Flight data is not cached by the SW (the GitHub API responses are
+        // authenticated); the app persists its own offline copy in
+        // localStorage instead (src/lib/cache.js).
         globPatterns: ['**/*.{js,css,html,png,svg}'],
-        navigateFallback: '/index.html',
-        runtimeCaching: [
-          {
-            // Flight index: cache-first with background refresh so the log
-            // book is browsable offline and fresh when online.
-            urlPattern: /\/api\/flights$/,
-            handler: 'StaleWhileRevalidate',
-            method: 'GET',
-            options: {
-              cacheName: 'aviolog-flights',
-              expiration: { maxEntries: 4, maxAgeSeconds: 7 * 24 * 3600 }
-            }
-          },
-          {
-            urlPattern: /\/api\/flights\/[^/]+$/,
-            handler: 'StaleWhileRevalidate',
-            method: 'GET',
-            options: {
-              cacheName: 'aviolog-flight',
-              expiration: { maxEntries: 200, maxAgeSeconds: 7 * 24 * 3600 }
-            }
-          }
-        ]
+        navigateFallback: '/index.html'
       }
     })
-  ],
-  server: {
-    proxy: {
-      '/api': 'http://localhost:8080'
-    }
-  }
+  ]
 })

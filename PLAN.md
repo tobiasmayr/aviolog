@@ -82,6 +82,9 @@ Server validates and rejects bad input before writing.
 - Service worker precaches app shell + full flight index (~100 flights, tiny)
 - Browsing fully offline; "Add flight" form is online-only with a clear offline message
 - After a successful save, SW cache updates so the new flight is immediately visible offline
+- Client-side (GitHub) variant: the SW only precaches the app shell — GitHub API responses
+  are authenticated and not SW-cached. Instead the app persists the loaded flight index to
+  localStorage and serves it when GitHub is unreachable, flagged as stale in the UI
 
 ## Milestones
 
@@ -92,7 +95,11 @@ Server validates and rejects bad input before writing.
        push failure is a warning in the response, retried on next write.
        Auth: AVIOLOG_PASSWORD env → session cookie or bearer token, login at POST /api/login.
        18 tests passing; end-to-end smoke test against a throwaway repo + bare remote)
-- [ ] 3. PWA client — list/detail/summary views, add-flight form, service worker
+- [x] 3. PWA client — list/detail/summary views, add-flight form, service worker
+      (card + logbook-table list views, flight detail, summary by aircraft type, search,
+       add-flight form, SW shell precache; data source is now the GitHub API — see
+       "Client-side (serverless) direction"; offline reads served from the persisted
+       index in localStorage)
 - [x] 4. Migration script — Sheets CSV export → markdown files
       (cmd/migrate; column mapping verified against the real export; flight model
        refactored into importable logbook/ package; all flights imported into the
@@ -179,8 +186,17 @@ anyone can connect their own repo.
       authored by the PAT owner. Validated end-to-end: read all flights from the
       live logbook, create round-trip lossless against a scratch repo. Update
       (sha-on-update) lands with the edit feature.
-- [ ] **Integrate into the PWA** — list/detail/add/summary driven by the GitHub API
+- [x] **Integrate into the PWA** — list/detail/add/summary driven by the GitHub API
       instead of the Go API; PAT onboarding UI.
+      (api.js delegates to the GitHub client, PAT/repo config in localStorage, Connect
+       GitHub onboarding form validated by a trial load. Offline: every successful load
+       persists the flight index (lib/cache.js) and serves it when GitHub is unreachable
+       (network/5xx only — auth/config errors surface), with a "showing cached logbook"
+       banner; createFlight updates the cache optimistically; clearConfig wipes it.
+       Dead Go-API runtimeCaching rules + dev proxy removed from the vite config.
+       Validated in Node: 28 lib tests (6 new cache tests) + full data-layer walkthrough
+       against a stubbed GitHub (config gate, load/persist, offline fallback, deep-link
+       getFlight, create round-trip, clearConfig); PWA builds clean.)
 - [ ] **GitHub Pages deploy** — build + publish the static PWA; shareable URL.
 - [ ] **Normalize legacy body-notes** — move the `notes:`/`remarks:` fields from
       the markdown body into the frontmatter in the ~21 legacy logbook files, so

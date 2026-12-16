@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useState, useEffect, useCallback } from 'preact/hooks'
-import { listFlights, getFlight, createFlight, setConfig, clearConfig } from './api.js'
+import { listFlights, getFlight, createFlight, setConfig, clearConfig, isStale } from './api.js'
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -498,6 +498,8 @@ export function App() {
   const [error, setError] = useState(null)
   const [query, setQuery] = useState('')
   const [needsLogin, setNeedsLogin] = useState(false)
+  // True when the list was served from the persisted offline copy.
+  const [stale, setStale] = useState(false)
   // Table view: default on wide screens, cards on small; user toggle wins
   // (persisted in localStorage).
   const [tableMode, setTableMode] = useState(() => {
@@ -517,8 +519,10 @@ export function App() {
         setFlights(fs)
         setError(null)
         setNeedsLogin(false)
+        setStale(isStale())
       })
       .catch((e) => {
+        setStale(false)
         if (e.status === 401) setNeedsLogin(true)
         else setError(e.message)
       })
@@ -597,7 +601,13 @@ export function App() {
           <a href="#/add" class="add-btn">+ Add</a>
         </nav>
       </header>
-      {!online && <div class="offline-banner">Offline — read-only from cache</div>}
+      {(!online || stale) && (
+        <div class="offline-banner">
+          {!online
+            ? 'Offline — read-only from cache'
+            : 'GitHub unreachable — showing cached logbook'}
+        </div>
+      )}
       <main>
         {error && <p class="error">{error}</p>}
         {view}
