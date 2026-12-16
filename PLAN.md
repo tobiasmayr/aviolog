@@ -182,6 +182,9 @@ anyone can connect their own repo.
 - [ ] **Integrate into the PWA** — list/detail/add/summary driven by the GitHub API
       instead of the Go API; PAT onboarding UI.
 - [ ] **GitHub Pages deploy** — build + publish the static PWA; shareable URL.
+- [ ] **Normalize legacy body-notes** — move the `notes:`/`remarks:` fields from
+      the markdown body into the frontmatter in the ~21 legacy logbook files, so
+      the data matches the canonical schema.
 
 ### Open questions
 
