@@ -167,13 +167,18 @@ anyone can connect their own repo.
   + contents API → base64/UTF-8 → frontmatter parse → render (verified against
   the live logbook repo).
 
-### Next milestones
+### Milestones
 
-- [ ] **Write path** — commit a flight via Contents `PUT` (read → edit → commit
-      round-trip); handle sha-on-update, commit authorship, conflict rejection.
-- [ ] **Port logbook logic to JS** — schema + validation (`total = pic + copilot +
-      dual + fi`, required fields) and frontmatter parse/render, replacing the Go
-      `logbook` package client-side.
+- [x] **Port logbook logic to JS** — `web/src/lib/logbook.js`: schema, validation
+      (`total = pic + copilot + dual + fi`, required fields), frontmatter
+      parse/render, filename + ordering. Mirrors the Go `logbook` package
+      (17 tests via `node --test`); round-trip stable across all 106 files.
+- [x] **Write path** — `web/src/lib/github.js`: read (git tree + contents) and
+      create via Contents `PUT`, with client-side validation, path
+      disambiguation (-2, -3 …), and conflict (409) handling; commits are
+      authored by the PAT owner. Validated end-to-end: read all flights from the
+      live logbook, create round-trip lossless against a scratch repo. Update
+      (sha-on-update) lands with the edit feature.
 - [ ] **Integrate into the PWA** — list/detail/add/summary driven by the GitHub API
       instead of the Go API; PAT onboarding UI.
 - [ ] **GitHub Pages deploy** — build + publish the static PWA; shareable URL.
