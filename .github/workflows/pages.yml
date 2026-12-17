@@ -1,0 +1,52 @@
+name: Deploy PWA to GitHub Pages
+
+# Builds the PWA from web/ and publishes it to GitHub Pages.
+# The site is a project page: https://tobiasmayr.github.io/aviolog/
+# Trigger branch: client-side (where the serverless PWA lives).
+# Once that is merged into main, switch the branch list below to [main].
+
+on:
+  push:
+    branches: [client-side]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # matches the Dockerfile
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build PWA
+        working-directory: web
+        env:
+          AVIOLOG_BASE: /aviolog/
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

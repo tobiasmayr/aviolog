@@ -32,6 +32,15 @@ go run ./cmd/migrate -dry-run                         # preview a CSV migration
 
 Set `AVIOLOG_PASSWORD` to enable auth (unset = open, dev only).
 
+## GitHub Pages (serverless PWA)
+
+The serverless variant (PWA → GitHub directly, fine-grained PAT, no backend) is
+published on GitHub Pages: <https://tobiasmayr.github.io/aviolog/>. The deploy
+workflow (`.github/workflows/pages.yml`) builds `web/` with Node 22 and publishes
+it via `actions/deploy-pages`; the base path comes from the `AVIOLOG_BASE` env
+var (`/aviolog/` for Pages, `/` for the self-hosted build). See the workflow
+comments for which branch triggers a deploy.
+
 ## Deployment (Raspberry Pi + Tailscale)
 
 1. Install Docker and Tailscale on the Pi; join the tailnet.

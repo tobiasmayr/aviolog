@@ -197,7 +197,14 @@ anyone can connect their own repo.
        Validated in Node: 28 lib tests (6 new cache tests) + full data-layer walkthrough
        against a stubbed GitHub (config gate, load/persist, offline fallback, deep-link
        getFlight, create round-trip, clearConfig); PWA builds clean.)
-- [ ] **GitHub Pages deploy** — build + publish the static PWA; shareable URL.
+- [x] **GitHub Pages deploy** — build + publish the static PWA; shareable URL.
+      (repo made public; .github/workflows/pages.yml builds web/ with Node 22
+       (matches Dockerfile) and deploys via actions/deploy-pages. Vite base path
+       via AVIOLOG_BASE env — '/' self-hosted, '/aviolog/' for Pages; manifest
+       start_url/scope, asset paths and SW navigateFallback all follow the base
+       (verified in both builds). Site: https://tobiasmayr.github.io/aviolog/.
+       Triggered on the client-side branch; switch the workflow to main once
+       that is merged.)
 - [ ] **Normalize legacy body-notes** — move the `notes:`/`remarks:` fields from
       the markdown body into the frontmatter in the ~21 legacy logbook files, so
       the data matches the canonical schema.
