@@ -1,8 +1,9 @@
 // Example flights shown on the "Connect GitHub" screen so the app isn't empty
-// before a repo is connected. They are render-only: the connect view lists
-// them with FlightList readOnly (no detail navigation, since there is no repo
-// to open a flight from). Once a repo is connected, real flights load from it
-// and these are never shown.
+// before a repo is connected. In demo mode (not connected, no cache) they are
+// fully interactive: rows navigate to #/flight/:id and #/summary renders a
+// demo Summary from them (FlightDetail resolves samples locally, no network).
+// Once a repo is connected — or the cache holds real flights — these are
+// never shown.
 //
 // Field shape mirrors parseFlight() in logbook.js; id/path follow
 // flightPath() so the entries look like real logbook rows.

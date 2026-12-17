@@ -72,8 +72,8 @@ function FlightRow({ f }) {
   )
 }
 
-// readOnly renders the rows without navigation (used for the sample preview,
-// where there is no repo connected to open a flight detail from).
+// readOnly renders the rows without navigation (used for the cached logbook
+// on the connect screen, where a detail fetch would 401 anyway).
 function FlightList({ flights, readOnly = false }) {
   return (
     <div class="summary-wrap">
@@ -174,17 +174,33 @@ function FlightTable({ flights, readOnly = false }) {
   )
 }
 
-function FlightDetail({ id }) {
+// samples: optional sample flights (demo mode). When provided, a matching
+// id resolves locally from the samples without any network call, so sample
+// rows are browsable before a repo is connected.
+function FlightDetail({ id, samples }) {
   const [flight, setFlight] = useState(null)
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    const sample = samples && samples.find((f) => f.id === id)
+    if (sample) {
+      setFlight(sample)
+      setError(null)
+      return
+    }
+    if (samples) {
+      // Demo mode, id not among the samples: don't touch the network (there
+      // is no repo connected anyway) — report it like a real miss.
+      setFlight(null)
+      setError(`flight ${id} not found`)
+      return
+    }
     setFlight(null)
     setError(null)
     getFlight(id)
       .then(setFlight)
       .catch((e) => setError(e.message))
-  }, [id])
+  }, [id, samples])
 
   if (error) return <p class="error">{error}</p>
   if (!flight) return <p class="loading">Loading…</p>
@@ -211,12 +227,17 @@ function FlightDetail({ id }) {
     ['Instructor', flight.instructor],
   ].filter(([k, v]) => k === 'Total' || (v !== undefined && v !== null && v !== '' && v !== 0 && v !== '–'))
 
+  const fromSamples = !!(samples && flight && samples.some((f) => f.id === flight.id))
+
   return (
     <div>
       <a class="back" href="#/">← All flights</a>
       <h2>
         {flight.departure} → {flight.arrival}
       </h2>
+      {fromSamples && (
+        <p class="muted">Sample flight — demo data, not from your logbook.</p>
+      )}
       <table class="detail">
         <tbody>
           {rows.map(([k, v]) => (
@@ -238,7 +259,7 @@ function FlightDetail({ id }) {
   )
 }
 
-function Summary({ flights }) {
+function Summary({ flights, demo }) {
   const byType = {}
   for (const f of flights) {
     const t = (byType[f.aircraft_type] ??= {
@@ -286,6 +307,9 @@ function Summary({ flights }) {
       <p class="muted">
         {flights.length} flights · logbook totals per AMC1 FCL.050 summary
       </p>
+      {demo && (
+        <p class="muted">Demo data — sample flights, not from your logbook.</p>
+      )}
       <div class="summary-wrap">
         <table class="detail summary-table">
           <thead>
@@ -571,26 +595,50 @@ export function App() {
 
   useEffect(load, [load])
 
+  // Demo mode: not connected and the offline cache holds no real flights —
+  // the sample logbook is the data source. #/flight/:id and #/summary render
+  // from SAMPLE_FLIGHTS without network calls. Gated strictly on needsLogin
+  // plus an empty cache, so real flights are never shadowed.
+  const demo = needsLogin && (!flights || flights.length === 0)
+  // Cached flights exist but the connection is broken (e.g. expired PAT):
+  // the connect screen shows them read-only instead of the samples.
+  const hasCached = !!flights && flights.length > 0
+
   let view
-  if (needsLogin) {
-    // Sample flights are the empty-state preview: show them only while the
-    // offline cache holds no real flights (load() populates `flights` from the
-    // cache). They follow the list/table view toggle like the main view.
-    const showSamples = !flights || flights.length === 0
+  if (demo && route.startsWith('#/flight/')) {
+    view = <FlightDetail id={route.slice('#/flight/'.length)} samples={SAMPLE_FLIGHTS} />
+  } else if (demo && route === '#/summary') {
+    view = <Summary flights={SAMPLE_FLIGHTS} demo />
+  } else if (needsLogin) {
+    // Both previews follow the list/table view toggle like the main view.
     view = (
       <div class="connect-view">
         <ConnectGitHub onDone={load} />
-        {showSamples && (
+        {hasCached ? (
+          <section class="sample-preview">
+            <h2>Cached logbook</h2>
+            <p class="muted">
+              Your last synced flights — read-only until the connection is
+              re-established. Reconnecting above refreshes them.
+            </p>
+            {tableMode ? (
+              <FlightTable flights={flights} readOnly />
+            ) : (
+              <FlightList flights={flights} readOnly />
+            )}
+          </section>
+        ) : (
           <section class="sample-preview">
             <h2>Example logbook</h2>
             <p class="muted">
-              A few sample flights so you can see what Aviolog looks like before
-              connecting. Your real flights load from your repo once connected.
+              A few sample flights so you can see what Aviolog looks like
+              before connecting — open one to explore the logbook. Your real
+              flights load from your repo once connected.
             </p>
             {tableMode ? (
-              <FlightTable flights={SAMPLE_FLIGHTS} readOnly />
+              <FlightTable flights={SAMPLE_FLIGHTS} />
             ) : (
-              <FlightList flights={SAMPLE_FLIGHTS} readOnly />
+              <FlightList flights={SAMPLE_FLIGHTS} />
             )}
           </section>
         )}
@@ -670,7 +718,10 @@ export function App() {
             Flights{tableMode ? ' ☷' : ' ▤'}
           </a>
           <a href="#/summary" class={route === '#/summary' ? 'active' : ''}>Summary</a>
-          <a href="#/add" class="add-btn">+ Add</a>
+          {/* Adding flights needs a repo connection; in demo mode there is
+              none, so the button is hidden (and #/add falls back to the
+              connect screen). */}
+          {!demo && <a href="#/add" class="add-btn">+ Add</a>}
         </nav>
       </header>
       {(!online || stale) && (

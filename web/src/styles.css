@@ -159,8 +159,8 @@ main {
   color: var(--text);
 }
 
-/* Read-only sample rows on the connect screen: look like real cards but do
-   not navigate (there is no repo connected to open a detail view from). */
+/* Read-only rows on the connect screen (cached logbook): look like real
+   cards but do not navigate (a detail fetch would 401 anyway). */
 .flight-list .flight-row-static {
   cursor: default;
 }
