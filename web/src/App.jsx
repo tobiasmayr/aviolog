@@ -1,6 +1,14 @@
 import { h } from 'preact'
 import { useState, useEffect, useCallback } from 'preact/hooks'
-import { listFlights, getFlight, createFlight, setConfig, clearConfig, isStale } from './api.js'
+import {
+  listFlights,
+  getFlight,
+  createFlight,
+  setConfig,
+  clearConfig,
+  isStale,
+  readCachedFlights,
+} from './api.js'
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -514,6 +522,16 @@ export function App() {
     })
 
   const load = useCallback(() => {
+    // Stale-while-revalidate: paint the persisted copy immediately (flagged
+    // stale) and refresh from GitHub in the background. The refresh skips
+    // files whose blob SHA has not changed, so an unchanged logbook costs a
+    // single tree request.
+    const cached = readCachedFlights()
+    if (cached && cached.length) {
+      setFlights(cached)
+      setStale(true)
+      setError(null)
+    }
     listFlights()
       .then((fs) => {
         setFlights(fs)

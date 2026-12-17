@@ -73,7 +73,10 @@ export function utf8ToB64(str) {
 
 // ---- read ------------------------------------------------------------------
 
-export async function listFlightPaths(repo, pat) {
+// Full recursive tree listing of the flight files, with blob SHAs. A tree
+// entry's SHA equals the SHA the Contents API returns for the same file, so
+// unchanged files can be skipped on later loads (see diffFlightTree).
+export async function listFlightTree(repo, pat) {
   let tree
   try {
     tree = await gh(pat, 'GET', `/repos/${repo}/git/trees/HEAD?recursive=1`)
@@ -83,8 +86,34 @@ export async function listFlightPaths(repo, pat) {
   }
   return tree.tree
     .filter((e) => e.type === 'blob' && /^\d{4}\/.*\.md$/.test(e.path))
-    .map((e) => e.path)
-    .sort()
+    .map((e) => ({ path: e.path, sha: e.sha }))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+export async function listFlightPaths(repo, pat) {
+  const entries = await listFlightTree(repo, pat)
+  return entries.map((e) => e.path)
+}
+
+// Pure comparison of a fresh tree listing against the cached logbook: cached
+// flights whose blob SHA is unchanged can be reused without a Contents
+// request. Returns the reusable flights, the entries that still need
+// fetching, and the full path→SHA map to persist.
+export function diffFlightTree(entries, cached) {
+  const byPath = new Map()
+  for (const f of cached?.flights ?? []) byPath.set(f.path, f)
+  const shas = {}
+  const reuse = []
+  const toFetch = []
+  for (const { path, sha } of entries) {
+    shas[path] = sha
+    if (cached?.shas && cached.shas[path] === sha && byPath.has(path)) {
+      reuse.push(byPath.get(path))
+    } else {
+      toFetch.push({ path, sha })
+    }
+  }
+  return { reuse, toFetch, shas }
 }
 
 export async function readFlight(repo, path, pat) {
@@ -95,14 +124,20 @@ export async function readFlight(repo, path, pat) {
 // Load every flight, newest first. Mirrors the Go Store.LoadAll: files that
 // fail to parse/validate are skipped (collected in `errors`) so one bad file
 // cannot take the whole logbook offline.
-export async function loadFlights(repo, pat) {
-  const paths = await listFlightPaths(repo, pat)
-  const flights = []
+//
+// `cached` ({ flights, shas } from lib/cache.js) enables blob-SHA diffing:
+// files whose SHA is unchanged are reused from the cache instead of being
+// re-fetched, so an unchanged logbook costs a single tree request. The
+// returned `shas` map should be persisted together with the flights.
+export async function loadFlights(repo, pat, cached = null) {
+  const entries = await listFlightTree(repo, pat)
+  const { reuse, toFetch, shas } = diffFlightTree(entries, cached)
+  const flights = [...reuse]
   const errors = []
-  for (let i = 0; i < paths.length; i += READ_BATCH) {
-    const batch = paths.slice(i, i + READ_BATCH)
+  for (let i = 0; i < toFetch.length; i += READ_BATCH) {
+    const batch = toFetch.slice(i, i + READ_BATCH)
     const done = await Promise.all(
-      batch.map(async (p) => {
+      batch.map(async ({ path: p }) => {
         try {
           const { text } = await readFlight(repo, p, pat)
           const f = parseFlight(text, p)
@@ -117,7 +152,7 @@ export async function loadFlights(repo, pat) {
     )
     for (const f of done) if (f) flights.push(f)
   }
-  return { flights: sortFlights(flights), errors }
+  return { flights: sortFlights(flights), errors, shas }
 }
 
 // ---- write -----------------------------------------------------------------
@@ -156,5 +191,8 @@ export async function createFlight(repo, pat, flight) {
   })
 
   const id = path.split('/').pop().replace(/\.md$/, '')
-  return { ...flight, id, path, commit: res.commit?.sha }
+  // blobSha lets the caller seed its cache with the new file's SHA (the PUT
+  // response carries it), so the next load does not re-fetch the file it just
+  // wrote.
+  return { ...flight, id, path, commit: res.commit?.sha, blobSha: res.content?.sha }
 }
