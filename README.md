@@ -2,7 +2,7 @@
 
 PPL flight log: markdown files in git, installable PWA, EASA Part-FCL
 (AMC1 FCL.050) schema. Serverless — the PWA talks to GitHub directly, with no
-backend of our own. Open items and project decisions: [PLAN.md](PLAN.md).
+backend of our own.
 
 **Live app:** <https://tobiasmayr.github.io/aviolog/>
 

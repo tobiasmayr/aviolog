@@ -1,14 +1,15 @@
 # Project: Aviolog
 
-PPL flight log — markdown files in git, self-hosted PWA on Raspberry Pi.
-EASA Part-FCL (AMC1 FCL.050) data schema. See PLAN.md for the full plan.
+PPL flight log — markdown files in git, serverless PWA on GitHub Pages.
+EASA Part-FCL (AMC1 FCL.050) data schema. Schema and usage: README.md; project
+status lives in git history (PLAN.md was removed once all milestones landed).
 
 ## Rules
 
-- **PLAN.md must be kept up to date.** Any change that affects architecture, decisions,
-  or milestone status must update PLAN.md in the same task: tick the milestone checkbox
-  when completed, add new milestones/open items as they arise. PLAN.md is the single
-  source of truth for project status.
+- **PLAN.md was removed** (2026-12-17) after every milestone was implemented — there
+  is no plan file to keep up to date. Record decisions in commit messages; the README
+  documents schema and architecture.
 - Flight data lives in `flights/` as one markdown file per flight; frontmatter schema
-  follows PLAN.md. Never hand-edit generated summaries — they are derived from frontmatter.
+  follows the README's "Flight schema" section. Never hand-edit generated summaries —
+  they are derived from frontmatter.
 - Git history is the audit trail: corrections are new commits, never rewrites.
