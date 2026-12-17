@@ -5,9 +5,11 @@ Architecture, schema, and usage: see [README.md](README.md).
 
 ## Open items
 
-- [ ] **Normalize legacy body-notes** — move the `notes:`/`remarks:` fields
-      from the markdown body into the frontmatter in the ~21 legacy logbook
-      files, so the data matches the canonical schema.
+- [x] **Normalize legacy body-notes** — done (flights repo `9fc0734`):
+      moved the `notes:`/`remarks:` fields from the markdown body into the
+      frontmatter in the 21 legacy logbook files, at the canonical FIELDS
+      position (after the pilot-function fields, before `departure_time`),
+      so the data matches the schema `web/src/lib/logbook.js` writes.
 - [ ] **Delete the self-hosted Go server** — the client-side PWA is the
       product. Remove `server/`, `logbook/`, `cmd/`, `Dockerfile`,
       `docker-compose.yml`, `go.mod`/`go.sum`, and the related `.gitignore`
