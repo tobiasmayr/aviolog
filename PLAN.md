@@ -10,11 +10,12 @@ Architecture, schema, and usage: see [README.md](README.md).
       frontmatter in the 21 legacy logbook files, at the canonical FIELDS
       position (after the pilot-function fields, before `departure_time`),
       so the data matches the schema `web/src/lib/logbook.js` writes.
-- [ ] **Delete the self-hosted Go server** — the client-side PWA is the
-      product. Remove `server/`, `logbook/`, `cmd/`, `Dockerfile`,
-      `docker-compose.yml`, `go.mod`/`go.sum`, and the related `.gitignore`
-      entries; update the README (drop the legacy section). The web app does
-      not depend on it — the logbook logic lives in `web/src/lib/logbook.js`.
+- [x] **Delete the self-hosted Go server** — done: removed `server/`,
+      `logbook/`, `cmd/`, `Dockerfile`, `docker-compose.yml`, `go.mod`/`go.sum`,
+      the stale `/bin/` server binary, and the Go `.gitignore` entries; README
+      legacy section and layout entries dropped; stale Dockerfile comment in
+      `pages.yml` removed. The web app does not depend on it — the logbook
+      logic lives in `web/src/lib/logbook.js`.
 - [ ] **Bump the GitHub Actions node target** — the Pages workflow's pinned
       action versions target the deprecated Node 20 runtime; bump to current
       majors.

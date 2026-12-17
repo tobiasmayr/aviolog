@@ -1,4 +1,4 @@
-// Tests for the ported logbook logic, mirroring logbook/flight_test.go.
+// Tests for the ported logbook logic (the Go original has been removed).
 // Run with: node --test web/src/lib/
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

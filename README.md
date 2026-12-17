@@ -63,9 +63,6 @@ notes: "..."                                 # private, never shown to third par
 flights/        logbook git repo (your data — a separate repo, ignored here)
 web/            the PWA client (Preact + vite + vite-plugin-pwa)
 .github/workflows/pages.yml   GitHub Pages deploy workflow
-server/         legacy Go API server (deprecated, being removed)
-logbook/        legacy Go flight model (deprecated, being removed)
-cmd/migrate/    one-off Google Sheets CSV → markdown converter (ran; to be removed)
 ```
 
 ## Development
@@ -89,11 +86,3 @@ automatically.
 `client-side`; switch to `main` once that is merged). Pages is enabled with
 `build_type: workflow`, and the `github-pages` environment allows the `main`
 and `client-side` branches.
-
-## Legacy: self-hosted variant
-
-An earlier version of this project ran a single Go binary (JSON API, password
-auth, git commit/push) on a Raspberry Pi behind Tailscale, serving the built
-PWA. That variant was dropped — the client-side PWA replaces it — and the Go
-code (`server/`, `logbook/`, `cmd/`, plus the Docker files) is being removed;
-the removal is tracked as an open item in [PLAN.md](PLAN.md).

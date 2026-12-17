@@ -1,6 +1,6 @@
-// Logbook schema + frontmatter logic, ported from the Go `logbook` package
-// (logbook/flight.go, logbook/store.go). Pure ESM, no dependencies — runs in
-// the browser (client-side variant) and under `node --test` alike.
+// Logbook schema + frontmatter logic, ported from the (now-removed) Go
+// `logbook` package. Pure ESM, no dependencies — runs in the browser
+// (client-side variant) and under `node --test` alike.
 //
 // Times are decimal hours. Pilot-function breakdown follows EASA AMC1 FCL.050.
 
