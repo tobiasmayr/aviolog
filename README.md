@@ -82,7 +82,6 @@ automatically.
 ## Deployment (GitHub Pages)
 
 `.github/workflows/pages.yml` builds `web/` with Node 22 and publishes it via
-`actions/deploy-pages` on pushes to the trigger branch (currently
-`client-side`; switch to `main` once that is merged). Pages is enabled with
+`actions/deploy-pages` on pushes to `main`. Pages is enabled with
 `build_type: workflow`, and the `github-pages` environment allows the `main`
 and `client-side` branches.

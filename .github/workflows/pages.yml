@@ -2,12 +2,11 @@ name: Deploy PWA to GitHub Pages
 
 # Builds the PWA from web/ and publishes it to GitHub Pages.
 # The site is a project page: https://tobiasmayr.github.io/aviolog/
-# Trigger branch: client-side (where the serverless PWA lives).
-# Once that is merged into main, switch the branch list below to [main].
+# Trigger branch: main.
 
 on:
   push:
-    branches: [client-side]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

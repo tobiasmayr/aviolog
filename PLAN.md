@@ -21,5 +21,6 @@ Architecture, schema, and usage: see [README.md](README.md).
       `upload-pages-artifact@v5`, `deploy-pages@v5` (all current majors, on
       the Node 24 runtime; GitHub removed Node 20 from hosted runners on
       2026-09-23). Build Node stays at 22.
-- [ ] **Merge `client-side` into `main`** — then switch the Pages workflow
-      trigger from `client-side` to `main`.
+- [x] **Merge `client-side` into `main`** — done: fast-forward merged, and the
+      Pages workflow now triggers on `main` (the `client-side` branch remains
+      in the repo but no longer deploys).
