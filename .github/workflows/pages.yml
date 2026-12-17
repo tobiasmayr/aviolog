@@ -47,5 +47,44 @@ jobs:
         with:
           path: web/dist
 
-      - id: deployment
+      # deploy-pages resolves the artifact name via a lookup that can lag the
+      # upload finalize by up to ~60 s, intermittently finding 0 artifacts
+      # (actions/deploy-pages#451; upstream fix not yet released). Retry only
+      # the deploy step with backoff — never re-run the upload: a second
+      # upload leaves two "github-pages" artifacts and breaks the run (#338).
+      # Mirrors the retry-on-deploy pattern proven at renovatebot/renovate#48395.
+      - name: Deploy to GitHub Pages
+        id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before retrying deploy
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 5
+
+      - name: Deploy to GitHub Pages (retry 1)
+        id: deployment_retry_1
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before retrying deploy
+        if: steps.deployment_retry_1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Deploy to GitHub Pages (retry 2)
+        id: deployment_retry_2
+        if: steps.deployment_retry_1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before retrying deploy
+        if: steps.deployment_retry_2.outcome == 'failure'
+        run: sleep 60
+
+      # Final attempt: no continue-on-error, so a genuinely broken deploy still
+      # fails the run instead of being masked.
+      - name: Deploy to GitHub Pages (retry 3)
+        id: deployment_retry_3
+        if: steps.deployment_retry_2.outcome == 'failure'
         uses: actions/deploy-pages@v5

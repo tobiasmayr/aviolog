@@ -86,6 +86,12 @@ automatically.
 `build_type: workflow`, and the `github-pages` environment allows the `main`
 and `client-side` branches.
 
+The deploy step is retried with backoff (5 s / 20 s / 60 s) because the
+artifact-name lookup in `deploy-pages` can lag the upload finalize by up to
+~60 s and intermittently find nothing ([actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)).
+The upload is never retried: a second upload would leave two `github-pages`
+artifacts and break the run.
+
 ## Credits
 
 - App icon and header logo: ["Airplane"](https://game-icons.net/1x1/skoll/airplane.html)
