@@ -149,13 +149,20 @@ main {
   gap: 0.5rem;
 }
 
-.flight-list a {
+.flight-list a,
+.flight-list .flight-row-static {
   display: block;
   background: var(--surface);
   border-radius: var(--radius);
   padding: 0.7rem 0.9rem;
   text-decoration: none;
   color: var(--text);
+}
+
+/* Read-only sample rows on the connect screen: look like real cards but do
+   not navigate (there is no repo connected to open a detail view from). */
+.flight-list .flight-row-static {
+  cursor: default;
 }
 
 .flight-row-main {
@@ -372,6 +379,27 @@ main {
 .add-form button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Connect screen: the form plus a sample-flight preview. Scrolls inside the
+   fixed viewport so a long preview is never clipped. */
+.connect-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sample-preview h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.15rem;
+}
+
+.sample-preview .muted {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
 }
 
 .offline-note {

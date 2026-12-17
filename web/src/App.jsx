@@ -9,6 +9,7 @@ import {
   isStale,
   readCachedFlights,
 } from './api.js'
+import { SAMPLE_FLIGHTS } from './lib/samples.js'
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -47,30 +48,48 @@ function fmtHM(x) {
 
 // ---- views -----------------------------------------------------------------
 
-function FlightList({ flights }) {
+// One flight's two-line row, shared by the clickable list and the read-only
+// sample preview on the connect screen.
+function FlightRow({ f }) {
+  return (
+    <>
+      <div class="flight-row-main">
+        <span class="flight-date">{f.date}</span>
+        <span class="flight-route">
+          {f.departure} → {f.arrival}
+        </span>
+        <span class="flight-hours">{fmtHM(f.total)}</span>
+      </div>
+      <div class="flight-row-sub">
+        <span>
+          {f.aircraft_type} {f.registration}
+        </span>
+        {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
+        {f.pic > 0 && <span class="badge">PIC</span>}
+        {f.departure !== f.arrival && <span class="badge badge-xc">XC</span>}
+      </div>
+    </>
+  )
+}
+
+// readOnly renders the rows without navigation (used for the sample preview,
+// where there is no repo connected to open a flight detail from).
+function FlightList({ flights, readOnly = false }) {
   return (
     <div class="summary-wrap">
       {flights.length === 0 && <p class="empty">No flights found.</p>}
       <ul class="flight-list">
         {flights.map((f) => (
           <li key={f.id}>
-            <a href={`#/flight/${f.id}`}>
-              <div class="flight-row-main">
-                <span class="flight-date">{f.date}</span>
-                <span class="flight-route">
-                  {f.departure} → {f.arrival}
-                </span>
-                <span class="flight-hours">{fmtHM(f.total)}</span>
+            {readOnly ? (
+              <div class="flight-row-static">
+                <FlightRow f={f} />
               </div>
-              <div class="flight-row-sub">
-                <span>
-                  {f.aircraft_type} {f.registration}
-                </span>
-                {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
-                {f.pic > 0 && <span class="badge">PIC</span>}
-                {f.departure !== f.arrival && <span class="badge badge-xc">XC</span>}
-              </div>
-            </a>
+            ) : (
+              <a href={`#/flight/${f.id}`}>
+                <FlightRow f={f} />
+              </a>
+            )}
           </li>
         ))}
       </ul>
@@ -550,7 +569,19 @@ export function App() {
 
   let view
   if (needsLogin) {
-    view = <ConnectGitHub onDone={load} />
+    view = (
+      <div class="connect-view">
+        <ConnectGitHub onDone={load} />
+        <section class="sample-preview">
+          <h2>Example logbook</h2>
+          <p class="muted">
+            A few sample flights so you can see what Aviolog looks like before
+            connecting. Your real flights load from your repo once connected.
+          </p>
+          <FlightList flights={SAMPLE_FLIGHTS} readOnly />
+        </section>
+      </div>
+    )
   } else if (route.startsWith('#/flight/')) {
     view = <FlightDetail id={route.slice('#/flight/'.length)} />
   } else if (route === '#/summary') {
