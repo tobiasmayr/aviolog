@@ -59,6 +59,15 @@ header {
   font-size: 1.15rem;
   color: var(--text);
   text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.brand-logo {
+  width: 1.35em;
+  height: 1.35em;
+  flex: none;
 }
 
 nav {

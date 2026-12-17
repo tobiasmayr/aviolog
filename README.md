@@ -85,3 +85,8 @@ automatically.
 `actions/deploy-pages` on pushes to `main`. Pages is enabled with
 `build_type: workflow`, and the `github-pages` environment allows the `main`
 and `client-side` branches.
+
+## Credits
+
+- App icon and header logo: ["Airplane"](https://game-icons.net/1x1/skoll/airplane.html)
+  by [Skoll](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
