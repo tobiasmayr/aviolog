@@ -16,8 +16,10 @@ Architecture, schema, and usage: see [README.md](README.md).
       legacy section and layout entries dropped; stale Dockerfile comment in
       `pages.yml` removed. The web app does not depend on it — the logbook
       logic lives in `web/src/lib/logbook.js`.
-- [ ] **Bump the GitHub Actions node target** — the Pages workflow's pinned
-      action versions target the deprecated Node 20 runtime; bump to current
-      majors.
+- [x] **Bump the GitHub Actions node target** — done: Pages workflow now
+      uses `checkout@v7`, `setup-node@v7`, `configure-pages@v6`,
+      `upload-pages-artifact@v5`, `deploy-pages@v5` (all current majors, on
+      the Node 24 runtime; GitHub removed Node 20 from hosted runners on
+      2026-09-23). Build Node stays at 22.
 - [ ] **Merge `client-side` into `main`** — then switch the Pages workflow
       trigger from `client-side` to `main`.
