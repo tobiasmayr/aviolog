@@ -34,7 +34,14 @@ body {
 .app {
   max-width: 720px;
   margin: 0 auto;
+  /* Reserve the iOS safe areas in standalone PWA mode: the black-translucent
+     status bar shades the top strip and the home indicator the bottom one.
+     Top inset is ~20px on older devices, more with a notch/Dynamic Island;
+     bottom keeps at least the original 1rem via max(). Both are 0 in normal
+     browsing. The first declaration is the fallback for browsers without
+     env() support. */
   padding: 0 1rem 1rem;
+  padding: env(safe-area-inset-top) 1rem max(1rem, env(safe-area-inset-bottom));
   /* Fixed viewport: the page itself never scrolls; only the table content
      scrolls inside its container. */
   height: 100vh;
