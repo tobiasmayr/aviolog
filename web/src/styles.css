@@ -372,6 +372,20 @@ main {
   gap: 0.7rem;
 }
 
+/* Connection card under the summary table: keeps its natural height while
+   the summary table takes the remaining space. */
+.repo-panel {
+  flex: none;
+  margin-top: 1rem;
+}
+
+/* Destructive secondary action (disconnect). */
+.add-form button.danger {
+  background: transparent;
+  border: 1px solid var(--error);
+  color: var(--error);
+}
+
 .add-form button {
   padding: 0.75rem;
   border: none;

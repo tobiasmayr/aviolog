@@ -4,6 +4,7 @@ import {
   listFlights,
   getFlight,
   createFlight,
+  getConfig,
   setConfig,
   clearConfig,
   isStale,
@@ -363,6 +364,69 @@ function Summary({ flights, demo }) {
   )
 }
 
+// Connection settings shown under the summary table: which repo the logbook
+// comes from, a field to swap the PAT, and disconnect (drops the token).
+function RepoPanel({ onUpdated, onDisconnect }) {
+  const { repo } = getConfig()
+  const [pat, setPat] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [updated, setUpdated] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    const next = pat.trim()
+    if (!next || busy) return
+    setBusy(true)
+    setError(null)
+    setUpdated(false)
+    // Swap the token and validate it by loading the logbook. It is only
+    // kept if it works: an auth error puts the previous token back.
+    const prev = getConfig()
+    setConfig({ pat: next, repo: prev.repo })
+    try {
+      await listFlights()
+      setPat('')
+      setUpdated(true)
+      onUpdated()
+    } catch (err) {
+      setConfig(prev)
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form class="add-form repo-panel" onSubmit={submit}>
+      <h2>Connection</h2>
+      <p class="muted">
+        Repo <code>{repo || '—'}</code> · token stored only in this browser
+      </p>
+      {error && <p class="error">{error}</p>}
+      {updated && !error && <p class="muted">Token updated.</p>}
+      <label>
+        Replace token
+        <input
+          type="password"
+          value={pat}
+          onInput={(e) => setPat(e.target.value)}
+          placeholder="github_pat_…"
+          autocomplete="off"
+        />
+      </label>
+      <div class="row">
+        <button type="submit" disabled={busy || !pat.trim()}>
+          {busy ? 'Updating…' : 'Update token'}
+        </button>
+        <button type="button" class="danger" onClick={onDisconnect}>
+          Disconnect
+        </button>
+      </div>
+    </form>
+  )
+}
+
 const emptyForm = {
   date: new Date().toISOString().slice(0, 10),
   departure: '',
@@ -595,6 +659,17 @@ export function App() {
 
   useEffect(load, [load])
 
+  // Disconnect from the connected logbook: drop token + repo + cache and
+  // fall back to the connect screen immediately.
+  const disconnect = () => {
+    clearConfig()
+    setFlights(null)
+    setError(null)
+    setQuery('')
+    setStale(false)
+    setNeedsLogin(true)
+  }
+
   // Demo mode: not connected and the offline cache holds no real flights —
   // the sample logbook is the data source. #/flight/:id and #/summary render
   // from SAMPLE_FLIGHTS without network calls. Gated strictly on needsLogin
@@ -647,7 +722,14 @@ export function App() {
   } else if (route.startsWith('#/flight/')) {
     view = <FlightDetail id={route.slice('#/flight/'.length)} />
   } else if (route === '#/summary') {
-    view = flights ? <Summary flights={flights} /> : <p class="loading">Loading…</p>
+    view = flights ? (
+      <>
+        <Summary flights={flights} />
+        <RepoPanel onUpdated={load} onDisconnect={disconnect} />
+      </>
+    ) : (
+      <p class="loading">Loading…</p>
+    )
   } else if (route === '#/add') {
     view = <AddFlight onSaved={() => { load(); window.location.hash = '#/' }} />
   } else if (flights) {
