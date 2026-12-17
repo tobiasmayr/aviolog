@@ -99,7 +99,7 @@ function FlightList({ flights, readOnly = false }) {
 
 // Classic paper-logbook table view: one row per flight, many columns,
 // alternating grey/white stripes. Wide screens only (by default).
-function FlightTable({ flights }) {
+function FlightTable({ flights, readOnly = false }) {
   const cell = (x) => (x ? fmtHM(x) : '')
   // Columns whose values are empty for every flight shown are hidden.
   const cols = [
@@ -145,7 +145,11 @@ function FlightTable({ flights }) {
           {flights.map((f) => {
             const xc = f.departure !== f.arrival
             return (
-              <tr key={f.id} class="flight-row" onClick={() => (window.location.hash = `#/flight/${f.id}`)}>
+              <tr
+                key={f.id}
+                class="flight-row"
+                onClick={readOnly ? undefined : () => (window.location.hash = `#/flight/${f.id}`)}
+              >
                 {cols.map((c) => (
                   <td
                     key={c.h}
@@ -569,17 +573,27 @@ export function App() {
 
   let view
   if (needsLogin) {
+    // Sample flights are the empty-state preview: show them only while the
+    // offline cache holds no real flights (load() populates `flights` from the
+    // cache). They follow the list/table view toggle like the main view.
+    const showSamples = !flights || flights.length === 0
     view = (
       <div class="connect-view">
         <ConnectGitHub onDone={load} />
-        <section class="sample-preview">
-          <h2>Example logbook</h2>
-          <p class="muted">
-            A few sample flights so you can see what Aviolog looks like before
-            connecting. Your real flights load from your repo once connected.
-          </p>
-          <FlightList flights={SAMPLE_FLIGHTS} readOnly />
-        </section>
+        {showSamples && (
+          <section class="sample-preview">
+            <h2>Example logbook</h2>
+            <p class="muted">
+              A few sample flights so you can see what Aviolog looks like before
+              connecting. Your real flights load from your repo once connected.
+            </p>
+            {tableMode ? (
+              <FlightTable flights={SAMPLE_FLIGHTS} readOnly />
+            ) : (
+              <FlightList flights={SAMPLE_FLIGHTS} readOnly />
+            )}
+          </section>
+        )}
       </div>
     )
   } else if (route.startsWith('#/flight/')) {
