@@ -74,7 +74,7 @@ test('parse unterminated frontmatter throws', () => {
   assert.throws(() => mustParse('---\ndate: 2025-01-01\n'), /unterminated frontmatter/)
 })
 
-test('parse falls back to notes in body (legacy quirk)', () => {
+test('parse ignores free-text left in the body (legacy quirk removed)', () => {
   const md = `---
 date: 2025-01-01
 departure: EGLF
@@ -85,22 +85,11 @@ total: 1.0
 ---
 
 notes: legacy body note
+remarks: "legacy body remark"
 `
-  assert.equal(mustParse(md).notes, 'legacy body note')
-})
-
-test('parse falls back to remarks in body (legacy quirk)', () => {
-  const md = `---
-date: 2025-01-01
-departure: EGLF
-arrival: EGLL
-aircraft_type: C172
-registration: G-ABCD
-total: 1.0
----
-remarks: "Skill test"
-`
-  assert.equal(mustParse(md).remarks, 'Skill test')
+  const f = mustParse(md)
+  assert.equal(f.notes, '')
+  assert.equal(f.remarks, '')
 })
 
 test('validate required fields', () => {

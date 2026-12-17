@@ -102,7 +102,7 @@ function parseYamlBlock(yaml) {
 // structurally broken frontmatter. `path` is the repo-relative file path and
 // supplies the derived ID (filename without extension).
 export function parseFlight(text, path) {
-  const { yaml, body } = splitFrontmatter(text)
+  const { yaml } = splitFrontmatter(text)
   const raw = parseYamlBlock(yaml)
   const f = {}
   for (const field of FIELDS) {
@@ -110,14 +110,6 @@ export function parseFlight(text, path) {
     if (field.type === 'num') f[field.key] = v === '' ? 0 : Number(v)
     else if (field.type === 'int') f[field.key] = v === '' ? 0 : parseInt(v, 10)
     else f[field.key] = v
-  }
-  // Legacy quirk: some older files carry free-text fields (notes, remarks) in
-  // the body instead of the frontmatter. Fall back to the body so they aren't lost.
-  for (const key of ['notes', 'remarks']) {
-    if (!f[key]) {
-      const m = body.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'))
-      if (m) f[key] = unquoteYaml(m[1])
-    }
   }
   f.id = path.split('/').pop().replace(/\.md$/, '')
   f.path = path
