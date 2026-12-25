@@ -1,9 +1,8 @@
 import { h } from 'preact'
-import { useState, useEffect, useCallback } from 'preact/hooks'
+import { useState, useEffect, useCallback, useRef } from 'preact/hooks'
 import {
   listFlights,
   getFlight,
-  createFlight,
   addLocalFlight,
   importFlights,
   buildExportZip,
@@ -14,6 +13,7 @@ import {
   isStale,
   readCachedFlights,
 } from './api.js'
+import { syncNow } from './lib/sync.js'
 import { unzipStore } from './lib/zip.js'
 import { SAMPLE_FLIGHTS } from './lib/samples.js'
 
@@ -413,6 +413,33 @@ async function readImportFiles(fileList) {
   return { files, skipped }
 }
 
+// Thin strip under the header (phase 1b): visible only when the sync engine
+// has something to report — pending pushes or a failed sync. Nothing pending
+// and no error means nothing to show: synced is the quiet state.
+function SyncBar({ state, online, onSync }) {
+  if (!state) return null
+  const busy = state.phase === 'syncing'
+  return (
+    <div class="sync-bar" role="status">
+      {state.phase === 'error' ? (
+        <span class="sync-error">Sync failed: {state.message}</span>
+      ) : busy ? (
+        <span>Syncing…</span>
+      ) : (
+        <span>
+          {state.n} flight{state.n === 1 ? '' : 's'} to sync
+          {online ? '' : ' (offline)'}
+        </span>
+      )}
+      {!busy && (
+        <button type="button" onClick={onSync} disabled={!online}>
+          {state.phase === 'error' ? 'Retry' : 'Sync now'}
+        </button>
+      )}
+    </div>
+  )
+}
+
 // Local-only mode's data panel: export/import, connect a provider later,
 // erase (confirmed — the only destructive action in the app).
 function LocalPanel({ onConnect, onErase }) {
@@ -615,11 +642,12 @@ function AddFlight({ onSaved, local }) {
       notes: form.notes.trim(),
     }
     try {
-      // Local-only mode stores the flight on the device (pushing it to a
-      // repo comes with the sync engine, phase 1b); configured mode writes
-      // to the repo.
-      const res = local ? await addLocalFlight(flight) : await createFlight(flight)
-      onSaved(res)
+      // Always local-first: the record lands in the working store and the
+      // sync engine pushes it to the repo — immediately when online,
+      // otherwise it stays pending and syncs later. The form never writes
+      // to the repo directly.
+      await addLocalFlight(flight)
+      onSaved()
     } catch (err) {
       setError(err.message)
     } finally {
@@ -645,8 +673,8 @@ function AddFlight({ onSaved, local }) {
       ) : (
         !online && (
           <p class="offline-note">
-            Offline — flights can only be added while online. Everything else
-            keeps working from cache.
+            Offline — saved on this device; it syncs to your repo when
+            you're back online.
           </p>
         )
       )}
@@ -686,7 +714,7 @@ function AddFlight({ onSaved, local }) {
         <textarea value={form.notes} onInput={set('notes')} rows="3" />
       </label>
 
-      <button type="submit" disabled={busy || (!local && !online)}>
+      <button type="submit" disabled={busy}>
         {busy ? 'Saving…' : 'Save flight'}
       </button>
     </form>
@@ -781,6 +809,10 @@ export function App() {
   )
   // Connect screen opened from local-only mode (connect a provider later).
   const [showConnect, setShowConnect] = useState(false)
+  // Sync engine state (phase 1b): null = synced/quiet; otherwise
+  // { phase: 'syncing' | 'pending' | 'error', n?, message? }. The strip
+  // under the header only appears when there is something to report.
+  const [syncState, setSyncState] = useState(null)
   // Table view: default on wide screens, cards on small; user toggle wins
   // (persisted in localStorage).
   const [tableMode, setTableMode] = useState(() => {
@@ -793,6 +825,37 @@ export function App() {
       localStorage.setItem('aviolog-table', v ? '0' : '1')
       return !v
     })
+
+  // Sync engine (phase 1b): push locally-created records to the configured
+  // provider. No-op without pending records — listFlights() already keeps
+  // the store pulled — and offline it just reports the pending count until
+  // the connection is back.
+  const runSync = useCallback(async () => {
+    const { pat, repo } = getConfig()
+    if (!pat || !repo) return
+    const cached = await readCachedFlights().catch(() => null)
+    const pendingN = (cached || []).filter((f) => f.local).length
+    if (!pendingN) {
+      setSyncState(null)
+      return
+    }
+    if (!navigator.onLine) {
+      setSyncState({ phase: 'pending', n: pendingN })
+      return
+    }
+    setSyncState({ phase: 'syncing' })
+    try {
+      const res = await syncNow({ pat, repo })
+      if (res.error) setSyncState({ phase: 'error', message: res.error })
+      else if (res.pending > 0) setSyncState({ phase: 'pending', n: res.pending })
+      else setSyncState(null)
+      // Repaint from the store: pushed records are no longer pending.
+      const fs = await readCachedFlights().catch(() => null)
+      if (fs) setFlights(fs)
+    } catch (e) {
+      setSyncState({ phase: 'error', message: e.message })
+    }
+  }, [])
 
   const load = useCallback(() => {
     const { pat, repo } = getConfig()
@@ -827,15 +890,26 @@ export function App() {
         setError(null)
         setNeedsLogin(false)
         setStale(isStale())
+        runSync() // fire-and-forget: push anything pending (no-op if none)
       })
       .catch((e) => {
         setStale(false)
         if (e.status === 401) setNeedsLogin(true)
         else setError(e.message)
       })
-  }, [])
+  }, [runSync])
 
   useEffect(load, [load])
+
+  // Re-sync when the connection comes back: flights queued while offline
+  // push themselves once online (no-op when nothing is pending). Gated to the
+  // actual offline→online transition so it doesn't double up with load()'s
+  // own sync on mount.
+  const wasOnline = useRef(online)
+  useEffect(() => {
+    if (online && !wasOnline.current) runSync()
+    wasOnline.current = online
+  }, [online, runSync])
 
   // Disconnect drops the connection (token + repo) — the working store
   // stays: local-only users land back in local mode, everyone else sees the
@@ -964,7 +1038,9 @@ export function App() {
     ) : (
       <p class="loading">Loading…</p>
     )
-  } else if (route === '#/add') {
+  } else if (route === '#/add' && !demo) {
+    // In demo mode there is nothing to add to — #/add falls through to the
+    // connect screen (needsLogin) like the hidden nav button suggests.
     view = (
       <AddFlight
         local={localMode}
@@ -1050,10 +1126,12 @@ export function App() {
       </header>
       {!localMode && (!online || stale) && (
         <div class="offline-banner">
-          {!online
-            ? 'Offline — read-only from cache'
-            : 'GitHub unreachable — showing cached logbook'}
+          {!online ? 'Offline' : 'GitHub unreachable'} — showing cached
+          logbook
         </div>
+      )}
+      {configured && !needsLogin && (
+        <SyncBar state={syncState} online={online} onSync={runSync} />
       )}
       <main>
         {error && <p class="error">{error}</p>}

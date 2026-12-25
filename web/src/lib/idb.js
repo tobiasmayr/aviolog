@@ -74,6 +74,13 @@ export function putFlightRecords(records) {
   })
 }
 
+// A pushed flight can come back with a different id than it went in with
+// (the repo tree may have moved between pull and push, re-disambiguating
+// its path) — the old key is removed once the new record is in.
+export function deleteFlightRecord(id) {
+  return run('flights', 'readwrite', (s) => s.delete(id))
+}
+
 export function clearAllFlightRecords() {
   return run('flights', 'readwrite', (s) => s.clear())
 }

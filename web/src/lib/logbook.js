@@ -14,7 +14,10 @@ const CLOCK_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 // Field schema in declaration order (mirrors the Go Flight struct). `always`
 // fields render even when empty; the rest use yaml omitempty semantics.
 // type: 'date' | 'time' | 'str' | 'num' | 'int'
-const FIELDS = [
+// The schema, in render order. Exported for the sync engine, which compares
+// flights field-by-field (sameFlight) to tell "the same flight" from "a
+// different flight that happens to collide on path".
+export const FIELDS = [
   { key: 'date', type: 'date', always: true },
   { key: 'departure', type: 'str', always: true },
   { key: 'arrival', type: 'str', always: true },

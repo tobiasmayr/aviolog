@@ -1,17 +1,20 @@
 // Client-side data layer. No backend: the PWA talks to the storage backend
 // directly (GitHub with a fine-grained PAT in localStorage for now). Mirrors
-// the old Go-API surface (listFlights / getFlight / createFlight) so App.jsx
-// barely changes.
+// the old Go-API surface (listFlights / getFlight) so App.jsx barely changes.
 //
-// Storage model (phase 1a):
+// Storage model (phases 1a + 1b):
 // - The IndexedDB working store (lib/idb.js) is the app's local copy of the
 //   logbook and its only local persistence. The old localStorage cache is
 //   migrated once (see migrateLegacy) and retired.
-// - With a provider configured (GitHub), it stays the source of truth:
+// - With a provider configured (GitHub), the repo stays the source of truth:
 //   listFlights() refreshes through the provider (lib/storage.js) and merges
-//   into the store — repo records win on id, locally-created records are kept
-//   until the sync engine (phase 1b) can push them. Offline loads are served
-//   from the store, flagged via isStale().
+//   into the store via lib/sync.js — repo records win on id, identical local
+//   flights dedupe, colliding-but-different locals are re-pathed and kept
+//   pending. Offline loads are served from the store, flagged via isStale().
+// - Adding a flight always lands in the working store first
+//   (addLocalFlight); the sync engine (lib/sync.js syncNow) pushes such
+//   records to the repo — immediately when online, otherwise they stay
+//   pending and sync later. Nothing writes to the repo directly from the UI.
 // - Without a provider (local-only mode), the store is the logbook: adding
 //   flights works offline, and export/import move the markdown files in and
 //   out (zip or loose files).
@@ -21,6 +24,7 @@
 // skips files whose change token has not changed (GitHub: blob SHAs).
 
 import { githubProvider } from './lib/storage.js'
+import { mergeRepoIntoStore } from './lib/sync.js'
 import {
   sortFlights,
   parseFlight,
@@ -168,25 +172,17 @@ export async function listFlights() {
       flights: storeRecords,
       shas: versionsFromRecords(storeRecords),
     })
-    // Merge into the store: repo records win on id; records created/imported
-    // on this device (local: true) are kept until the sync engine (1b) can
-    // push them to the repo.
-    const repoIds = new Set(flights.map((f) => f.id))
-    const keep = storeRecords.filter((r) => r.local && !repoIds.has(r.id))
-    await writeStore([
-      ...flights.map((f) => ({
-        ...f,
-        version: versions[f.path] ?? null,
-        local: false,
-      })),
-      ...keep,
-    ])
+    // Merge into the store (lib/sync.js): repo records win on id, identical
+    // local flights dedupe, colliding-but-different locals are re-pathed and
+    // kept pending for the sync engine to push.
+    const merged = mergeRepoIntoStore(flights, versions, storeRecords)
+    await writeStore(merged.records)
     stale = false
     if (errors.length) {
       // Surface broken files as a warning rather than failing the whole load.
       console.warn(`aviolog: ${errors.length} flight file(s) skipped:`, errors)
     }
-    return sortFlights([...flights, ...keep.map(stripRecord)])
+    return sortFlights(merged.records.map(stripRecord))
   } catch (e) {
     // Network-level failure or server error: serve the store so the logbook
     // stays browsable offline. Auth/config errors (401/403/404) pass through
@@ -222,22 +218,12 @@ async function getFlightRecordSafe(id) {
   }
 }
 
-// Create a flight through the configured provider (repo is the source of
-// truth) and mirror it into the store right away, so the new flight is
-// visible even if a follow-up reload fails; App.jsx re-fetches the full list
-// on save anyway.
-export async function createFlight(flight) {
-  const config = requireConfig()
-  const { flight: created, version } = await githubProvider.create(config, flight)
-  await writeStore([{ ...created, version: version ?? null, local: false }])
-  return created
-}
+// ---- adding flights ----------------------------------------------------------
 
-// ---- local-only mode ----------------------------------------------------------
-
-// Add a flight without a provider: it lands in the working store as a
-// locally-created record (local: true) — the sync engine (1b) pushes such
-// records once a provider is connected. Path disambiguation (-2, -3, …)
+// Add a flight: it lands in the working store as a locally-created record
+// (local: true) — the sync engine pushes such records to the configured
+// provider (immediately when online; App.jsx triggers it after saving), or
+// keeps them pending in local-only mode. Path disambiguation (-2, -3, …)
 // works exactly like the repo does.
 export async function addLocalFlight(flight) {
   const errs = validateFlight(flight)
@@ -245,16 +231,13 @@ export async function addLocalFlight(flight) {
   const records = await readStore()
   const existing = new Set(records.map((r) => r.path))
   const path = availablePath(flightPath(flight), existing)
-  const id = path.split('/').pop().replace(/\.md$/, '')
-  const full = { ...flight, id, path }
+  const markdown = renderFrontmatter(flight)
+  // Store the parseFlight-normalised fields — the same shape repo records
+  // have — so the sync engine's same-flight comparison is exact. The
+  // rendered markdown is kept for export fidelity.
+  const full = parseFlight(markdown, path)
   await writeStore([
-    {
-      ...full,
-      version: null,
-      local: true,
-      markdown: renderFrontmatter(full),
-      updatedAt: Date.now(),
-    },
+    { ...full, version: null, local: true, markdown, updatedAt: Date.now() },
   ])
   return full
 }

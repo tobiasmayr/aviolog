@@ -90,6 +90,20 @@ export async function listFlightTree(repo, pat) {
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
+// The remote HEAD commit SHA (default branch) — the sync engine's compare-
+// and-swap token: a push only proceeds when the HEAD is still the commit the
+// working copy was synced from. null on an empty repo (no commits yet), the
+// same case listFlightTree handles as an empty tree.
+export async function getHeadCommit(repo, pat) {
+  try {
+    const commits = await gh(pat, 'GET', `/repos/${repo}/commits?per_page=1`)
+    return commits[0]?.sha ?? null
+  } catch (e) {
+    if (e.status === 409) return null // empty repo
+    throw e
+  }
+}
+
 export async function listFlightPaths(repo, pat) {
   const entries = await listFlightTree(repo, pat)
   return entries.map((e) => e.path)

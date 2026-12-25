@@ -22,6 +22,15 @@ own. It also runs fully offline on-device with no provider at all.
   read and written via the GitHub Contents API; commits are authored by the
   PAT owner. No OAuth: github.com's token exchange sends no CORS headers, so
   a browser-only flow needs a PAT.
+- **Sync:** every flight is saved to the local working store first, then
+  pushed to the repo by the sync engine (`web/src/lib/sync.js`) — instantly
+  when online, or queued as *pending* (a strip under the header shows the
+  count with a Sync now / Retry button) until the connection is back. Pushes
+  are a compare-and-swap on the repo HEAD: if the remote moved since the
+  working copy was last synced, the engine pulls first and re-applies the
+  pending flights on top — identical flights dedupe, path collisions get the
+  `-2` suffix, and local data is never overwritten. A pending count of zero
+  with no error means *synced* (the quiet state — no strip).
 - **Local working store:** every flight is mirrored into an IndexedDB store
   (`web/src/lib/idb.js`) — the app's local copy of the logbook and its only
   local persistence. Browsing works fully offline from it (the app flags when
@@ -32,10 +41,13 @@ own. It also runs fully offline on-device with no provider at all.
   screen). Adding flights works offline; export/import moves the markdown
   files in and out as a zip or loose `.md` files (summary page → "This
   device"). Connect a provider later to sync and back up — locally-created
-  flights are kept until then.
-- **Multi-device conflicts:** a Contents `PUT` rejects on sha mismatch (clean
-  failure). For now the resolution is simply: pull the latest and override
-  your local changes.
+  flights are kept and pushed as soon as a provider is connected.
+- **Multi-device conflicts:** the repo is the source of truth and local data
+  is never overwritten. A push checks the remote HEAD first (see **Sync**):
+  if another device pushed in the meantime, the engine pulls, dedupes
+  identical flights, disambiguates path collisions, and re-applies what was
+  pending on top. A Contents `PUT` that loses a race fails cleanly (409) and
+  is retried on the next sync.
 - **Views:** reverse-chronological flight list (cards on phones, a classic
   logbook table on wide screens), flight detail, search, and a summary by
   aircraft type per the Part-FCL logbook columns.

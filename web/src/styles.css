@@ -435,6 +435,43 @@ main {
   display: none;
 }
 
+/* Sync status strip (phase 1b): pending pushes or a failed sync, tappable
+   to retry. Synced is the quiet state — no strip. Matches the offline
+   banner's look so the two read as one family of status lines. */
+.sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  margin-bottom: 0.75rem;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.85rem;
+  flex: none;
+}
+
+.sync-bar .sync-error {
+  color: var(--error);
+}
+
+.sync-bar button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.sync-bar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Text-style button on the connect screen ("or use on this device only"). */
 .connect-view .link-btn {
   align-self: center;

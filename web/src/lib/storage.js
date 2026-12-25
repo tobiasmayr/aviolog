@@ -16,9 +16,12 @@
 //     errors    [{ path, errors }] — files that failed to load/parse, skipped
 //     versions  path → opaque change token (GitHub: blob SHA) for diffing
 //
-//   create(config, flight) → { flight, version }
+//   create(config, flight) → { flight, version, revision }
 //     Writes one new flight file. `version` seeds the cache so the next load
-//     does not re-fetch what was just written.
+//     does not re-fetch what was just written; `revision` is the provider-
+//     level revision the write produced (GitHub: the commit SHA) — the sync
+//     engine advances its compare-and-swap baseline with it (null when the
+//     provider has no such concept).
 //
 // Errors: providers attach `.status` when the backend speaks HTTP. api.js
 // treats status-bearing errors as connection problems (401/403/404 → connect
@@ -36,9 +39,10 @@ export const githubProvider = {
 
   async create(config, flight) {
     const created = await ghCreateFlight(config.repo, config.pat, flight)
-    // blobSha is GitHub's change token for the file just written; the flight
-    // itself keeps no GitHub-specific metadata.
-    const { blobSha, ...rest } = created
-    return { flight: rest, version: blobSha }
+    // blobSha is GitHub's change token for the file just written; commit is
+    // the repo HEAD the write produced (the sync engine's CAS baseline).
+    // The flight itself keeps no GitHub-specific metadata.
+    const { blobSha, commit, ...rest } = created
+    return { flight: rest, version: blobSha, revision: commit ?? null }
   },
 }
