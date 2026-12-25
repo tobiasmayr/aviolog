@@ -4,12 +4,17 @@ import {
   listFlights,
   getFlight,
   createFlight,
+  addLocalFlight,
+  importFlights,
+  buildExportZip,
+  clearLocalStore,
   getConfig,
   setConfig,
   clearConfig,
   isStale,
   readCachedFlights,
 } from './api.js'
+import { unzipStore } from './lib/zip.js'
 import { SAMPLE_FLIGHTS } from './lib/samples.js'
 
 // ---- helpers ---------------------------------------------------------------
@@ -364,14 +369,144 @@ function Summary({ flights, demo }) {
   )
 }
 
+// ---- local data: export / import (zip or loose markdown files) --------------
+
+// Download the whole logbook as one zip (one markdown file per flight).
+async function downloadLogbookZip() {
+  const bytes = await buildExportZip()
+  const blob = new Blob([bytes], { type: 'application/zip' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `aviolog-${new Date().toISOString().slice(0, 10)}.zip`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// Read picked files into [{ name, text }] for importFlights(): zip entries
+// keep their in-zip paths, loose .md files use their file names. Returns how
+// many files were skipped because they are not .md/.zip (or unreadable).
+async function readImportFiles(fileList) {
+  const files = []
+  let skipped = 0
+  for (const file of fileList) {
+    if (/\.zip$/i.test(file.name)) {
+      let entries
+      try {
+        entries = unzipStore(new Uint8Array(await file.arrayBuffer()))
+      } catch {
+        skipped++
+        continue
+      }
+      for (const entry of entries) {
+        if (entry.name.endsWith('/') || !/\.md$/i.test(entry.name)) continue
+        files.push({ name: entry.name, text: new TextDecoder().decode(entry.data) })
+      }
+    } else if (/\.md$/i.test(file.name)) {
+      files.push({ name: file.name, text: await file.text() })
+    } else {
+      skipped++
+    }
+  }
+  return { files, skipped }
+}
+
+// Local-only mode's data panel: export/import, connect a provider later,
+// erase (confirmed — the only destructive action in the app).
+function LocalPanel({ onConnect, onErase }) {
+  const [status, setStatus] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const doExport = async () => {
+    setBusy(true)
+    setStatus(null)
+    try {
+      await downloadLogbookZip()
+      setStatus('Export ready — check your downloads.')
+    } catch (e) {
+      setStatus(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onPick = async (e) => {
+    const picked = Array.from(e.target.files || [])
+    e.target.value = '' // allow re-picking the same file
+    if (!picked.length) return
+    setBusy(true)
+    setStatus(null)
+    try {
+      const { files, skipped } = await readImportFiles(picked)
+      if (!files.length) {
+        setStatus(
+          skipped
+            ? `Nothing to import (${skipped} unsupported file(s)).`
+            : 'Nothing to import.',
+        )
+        return
+      }
+      const res = await importFlights(files)
+      const bits = [`${res.imported} imported`, `${res.skipped} already present`]
+      if (skipped) bits.push(`${skipped} unsupported file(s) skipped`)
+      if (res.errors.length) bits.push(`${res.errors.length} with problems`)
+      setStatus(bits.join(', ') + '.')
+    } catch (err) {
+      setStatus(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section class="add-form repo-panel">
+      <h2>This device</h2>
+      <p class="muted">
+        Flights are stored only on this device — no provider connected. Export
+        a backup now and then: browser data can be cleared.
+      </p>
+      {status && <p class="muted">{status}</p>}
+      <div class="row">
+        <button type="button" onClick={doExport} disabled={busy}>
+          Export .zip
+        </button>
+        <label class="file-btn">
+          Import .md / .zip
+          <input type="file" accept=".md,.zip" multiple onChange={onPick} />
+        </label>
+      </div>
+      <button type="button" class="ghost" onClick={onConnect}>
+        Connect a provider (backup &amp; sync)
+      </button>
+      <button type="button" class="danger" onClick={onErase}>
+        Erase local data…
+      </button>
+    </section>
+  )
+}
+
 // Connection settings shown under the summary table: which repo the logbook
-// comes from, a field to swap the PAT, and disconnect (drops the token).
+// comes from, a field to swap the PAT, export, and disconnect (drops the
+// token — never the local data).
 function RepoPanel({ onUpdated, onDisconnect }) {
   const { repo } = getConfig()
   const [pat, setPat] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [updated, setUpdated] = useState(false)
+  const [exportMsg, setExportMsg] = useState(null)
+
+  const doExport = async () => {
+    setExportMsg(null)
+    try {
+      await downloadLogbookZip()
+      setExportMsg('Export ready — check your downloads.')
+    } catch (e) {
+      setExportMsg(e.message)
+    }
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -403,6 +538,7 @@ function RepoPanel({ onUpdated, onDisconnect }) {
       <p class="muted">
         Repo <code>{repo || '—'}</code> · token stored only in this browser
       </p>
+      {exportMsg && <p class="muted">{exportMsg}</p>}
       {error && <p class="error">{error}</p>}
       {updated && !error && <p class="muted">Token updated.</p>}
       <label>
@@ -415,6 +551,9 @@ function RepoPanel({ onUpdated, onDisconnect }) {
           autocomplete="off"
         />
       </label>
+      <button type="button" class="ghost" onClick={doExport}>
+        Export .zip
+      </button>
       <div class="row">
         <button type="submit" disabled={busy || !pat.trim()}>
           {busy ? 'Updating…' : 'Update token'}
@@ -445,7 +584,7 @@ const emptyForm = {
   notes: '',
 }
 
-function AddFlight({ onSaved }) {
+function AddFlight({ onSaved, local }) {
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -476,7 +615,10 @@ function AddFlight({ onSaved }) {
       notes: form.notes.trim(),
     }
     try {
-      const res = await createFlight(flight)
+      // Local-only mode stores the flight on the device (pushing it to a
+      // repo comes with the sync engine, phase 1b); configured mode writes
+      // to the repo.
+      const res = local ? await addLocalFlight(flight) : await createFlight(flight)
       onSaved(res)
     } catch (err) {
       setError(err.message)
@@ -495,11 +637,18 @@ function AddFlight({ onSaved }) {
   return (
     <form class="add-form" onSubmit={submit}>
       <h2>Add flight</h2>
-      {!online && (
+      {local ? (
         <p class="offline-note">
-          Offline — flights can only be added while online. Everything else keeps
-          working from cache.
+          Stored on this device only — export a backup now and then, or connect
+          a provider later to sync.
         </p>
+      ) : (
+        !online && (
+          <p class="offline-note">
+            Offline — flights can only be added while online. Everything else
+            keeps working from cache.
+          </p>
+        )
       )}
       {error && <p class="error">{error}</p>}
 
@@ -537,14 +686,14 @@ function AddFlight({ onSaved }) {
         <textarea value={form.notes} onInput={set('notes')} rows="3" />
       </label>
 
-      <button type="submit" disabled={busy || !online}>
+      <button type="submit" disabled={busy || (!local && !online)}>
         {busy ? 'Saving…' : 'Save flight'}
       </button>
     </form>
   )
 }
 
-function ConnectGitHub({ onDone }) {
+function ConnectGitHub({ onDone, onCancel }) {
   const [pat, setPat] = useState('')
   const [repo, setRepo] = useState('')
   const [showPat, setShowPat] = useState(false)
@@ -601,9 +750,16 @@ function ConnectGitHub({ onDone }) {
           autocomplete="off"
         />
       </label>
-      <button type="submit" disabled={busy || !pat.trim() || !repo.trim()}>
-        {busy ? 'Connecting…' : 'Connect'}
-      </button>
+      <div class="row">
+        <button type="submit" disabled={busy || !pat.trim() || !repo.trim()}>
+          {busy ? 'Connecting…' : 'Connect'}
+        </button>
+        {onCancel && (
+          <button type="button" class="ghost" onClick={onCancel}>
+            Back
+          </button>
+        )}
+      </div>
     </form>
   )
 }
@@ -619,6 +775,12 @@ export function App() {
   const [needsLogin, setNeedsLogin] = useState(false)
   // True when the list was served from the persisted offline copy.
   const [stale, setStale] = useState(false)
+  // Local-only mode: opted in from the connect screen ("use on this device").
+  const [localFlag, setLocalFlag] = useState(
+    () => localStorage.getItem('aviolog-local') === '1',
+  )
+  // Connect screen opened from local-only mode (connect a provider later).
+  const [showConnect, setShowConnect] = useState(false)
   // Table view: default on wide screens, cards on small; user toggle wins
   // (persisted in localStorage).
   const [tableMode, setTableMode] = useState(() => {
@@ -633,16 +795,32 @@ export function App() {
     })
 
   const load = useCallback(() => {
-    // Stale-while-revalidate: paint the persisted copy immediately (flagged
-    // stale) and refresh from GitHub in the background. The refresh skips
-    // files whose blob SHA has not changed, so an unchanged logbook costs a
-    // single tree request.
-    const cached = readCachedFlights()
-    if (cached && cached.length) {
-      setFlights(cached)
-      setStale(true)
+    const { pat, repo } = getConfig()
+    const localOnly =
+      (!pat || !repo) && localStorage.getItem('aviolog-local') === '1'
+    if (localOnly) {
+      // Local-only mode: the working store is the logbook — no repo calls.
+      setNeedsLogin(false)
       setError(null)
+      setStale(false)
+      readCachedFlights()
+        .then((fs) => setFlights(fs || []))
+        .catch((e) => setError(e.message))
+      return
     }
+    // Stale-while-revalidate: paint the store's copy immediately (flagged
+    // stale) and refresh from the provider in the background. The refresh
+    // skips files whose change token has not changed, so an unchanged
+    // logbook costs a single tree request.
+    readCachedFlights()
+      .then((cached) => {
+        if (cached && cached.length) {
+          setFlights(cached)
+          setStale(true)
+          setError(null)
+        }
+      })
+      .catch(() => {})
     listFlights()
       .then((fs) => {
         setFlights(fs)
@@ -659,16 +837,49 @@ export function App() {
 
   useEffect(load, [load])
 
-  // Disconnect from the connected logbook: drop token + repo + cache and
-  // fall back to the connect screen immediately.
+  // Disconnect drops the connection (token + repo) — the working store
+  // stays: local-only users land back in local mode, everyone else sees the
+  // connect screen with the cached flights read-only.
   const disconnect = () => {
     clearConfig()
-    setFlights(null)
     setError(null)
     setQuery('')
     setStale(false)
-    setNeedsLogin(true)
+    if (localStorage.getItem('aviolog-local') === '1') {
+      load()
+    } else {
+      setNeedsLogin(true)
+    }
   }
+
+  // Opt into local-only mode from the connect screen. This screen only
+  // appears when there is no working connection (never configured, or an
+  // expired/invalid PAT — the 401 case), so a broken config is dropped here;
+  // the working store (and any cached flights) stays.
+  const useLocally = () => {
+    clearConfig()
+    localStorage.setItem('aviolog-local', '1')
+    setLocalFlag(true)
+    load()
+  }
+
+  // Erase the working store (local-only mode's destructive action).
+  const eraseLocal = async () => {
+    if (
+      !window.confirm(
+        'Erase all flights stored on this device? Export a backup first if you might need them.',
+      )
+    )
+      return
+    await clearLocalStore().catch(() => {})
+    load()
+  }
+
+  // Local-only mode: opted in and no provider configured. The store is the
+  // logbook; the connect screen is one click away (summary page).
+  const { pat: cfgPat, repo: cfgRepo } = getConfig()
+  const configured = !!(cfgPat && cfgRepo)
+  const localMode = localFlag && !configured && !showConnect
 
   // Demo mode: not connected and the offline cache holds no real flights —
   // the sample logbook is the data source. #/flight/:id and #/summary render
@@ -680,7 +891,20 @@ export function App() {
   const hasCached = !!flights && flights.length > 0
 
   let view
-  if (demo && route.startsWith('#/flight/')) {
+  if (showConnect && !configured) {
+    // Connect screen opened from local-only mode.
+    view = (
+      <div class="connect-view">
+        <ConnectGitHub
+          onDone={() => {
+            setShowConnect(false)
+            load()
+          }}
+          onCancel={() => setShowConnect(false)}
+        />
+      </div>
+    )
+  } else if (demo && route.startsWith('#/flight/')) {
     view = <FlightDetail id={route.slice('#/flight/'.length)} samples={SAMPLE_FLIGHTS} />
   } else if (demo && route === '#/summary') {
     view = <Summary flights={SAMPLE_FLIGHTS} demo />
@@ -689,6 +913,9 @@ export function App() {
     view = (
       <div class="connect-view">
         <ConnectGitHub onDone={load} />
+        <button type="button" class="link-btn" onClick={useLocally}>
+          or use on this device only
+        </button>
         {hasCached ? (
           <section class="sample-preview">
             <h2>Cached logbook</h2>
@@ -725,13 +952,28 @@ export function App() {
     view = flights ? (
       <>
         <Summary flights={flights} />
-        <RepoPanel onUpdated={load} onDisconnect={disconnect} />
+        {localMode ? (
+          <LocalPanel
+            onConnect={() => setShowConnect(true)}
+            onErase={eraseLocal}
+          />
+        ) : (
+          <RepoPanel onUpdated={load} onDisconnect={disconnect} />
+        )}
       </>
     ) : (
       <p class="loading">Loading…</p>
     )
   } else if (route === '#/add') {
-    view = <AddFlight onSaved={() => { load(); window.location.hash = '#/' }} />
+    view = (
+      <AddFlight
+        local={localMode}
+        onSaved={() => {
+          load()
+          window.location.hash = '#/'
+        }}
+      />
+    )
   } else if (flights) {
     const q = query.trim().toLowerCase()
     const shown = q
@@ -806,7 +1048,7 @@ export function App() {
           {!demo && <a href="#/add" class="add-btn">+ Add</a>}
         </nav>
       </header>
-      {(!online || stale) && (
+      {!localMode && (!online || stale) && (
         <div class="offline-banner">
           {!online
             ? 'Offline — read-only from cache'

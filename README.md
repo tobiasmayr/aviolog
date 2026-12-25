@@ -1,8 +1,9 @@
 # Aviolog
 
-PPL flight log: markdown files in git, installable PWA, EASA Part-FCL
-(AMC1 FCL.050) schema. Serverless — the PWA talks to GitHub directly, with no
-backend of our own.
+PPL flight log: one markdown file per flight, installable PWA, EASA
+Part-FCL (AMC1 FCL.050) schema. Serverless — the PWA talks to your storage
+provider directly (a git repo on GitHub for now), with no backend of our
+own. It also runs fully offline on-device with no provider at all.
 
 **Live app:** <https://tobiasmayr.github.io/aviolog/>
 
@@ -21,9 +22,17 @@ backend of our own.
   read and written via the GitHub Contents API; commits are authored by the
   PAT owner. No OAuth: github.com's token exchange sends no CORS headers, so
   a browser-only flow needs a PAT.
-- **Offline:** every successful load caches the flight index in localStorage;
-  browsing works fully offline from that copy (the app flags when it's
-  showing cached data). Adding flights requires a connection.
+- **Local working store:** every flight is mirrored into an IndexedDB store
+  (`web/src/lib/idb.js`) — the app's local copy of the logbook and its only
+  local persistence. Browsing works fully offline from it (the app flags when
+  it's showing cached data); the old localStorage cache is migrated once and
+  retired.
+- **Local-only mode:** with no provider connected you can opt to keep the
+  logbook on the device alone ("use on this device only" on the connect
+  screen). Adding flights works offline; export/import moves the markdown
+  files in and out as a zip or loose `.md` files (summary page → "This
+  device"). Connect a provider later to sync and back up — locally-created
+  flights are kept until then.
 - **Multi-device conflicts:** a Contents `PUT` rejects on sha mismatch (clean
   failure). For now the resolution is simply: pull the latest and override
   your local changes.

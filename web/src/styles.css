@@ -402,6 +402,55 @@ main {
   cursor: not-allowed;
 }
 
+/* Secondary buttons: outlined, quieter than the accent primary. */
+.add-form button.ghost {
+  background: transparent;
+  border: 1px solid var(--surface-2);
+  color: var(--muted);
+}
+
+.add-form button.ghost:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* File input disguised as a button (the label wraps a hidden input). */
+.add-form .file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 0.75rem;
+  border: 1px solid var(--surface-2);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.add-form .file-btn:hover {
+  color: var(--text);
+}
+
+.add-form .file-btn input {
+  display: none;
+}
+
+/* Text-style button on the connect screen ("or use on this device only"). */
+.connect-view .link-btn {
+  align-self: center;
+  padding: 0.2rem;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.connect-view .link-btn:hover {
+  color: var(--text);
+}
+
 /* Connect screen: the form plus a sample-flight preview. Scrolls inside the
    fixed viewport so a long preview is never clipped. */
 .connect-view {
