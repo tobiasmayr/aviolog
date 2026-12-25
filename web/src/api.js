@@ -1,16 +1,23 @@
-// Client-side data layer. No backend: the PWA talks to GitHub directly with a
-// fine-grained PAT (stored in localStorage). Mirrors the old Go-API surface
-// (listFlights / getFlight / createFlight) so App.jsx barely changes.
+// Client-side data layer. No backend: the PWA talks to the storage backend
+// directly (Phase 0: GitHub with a fine-grained PAT in localStorage). Mirrors
+// the old Go-API surface (listFlights / getFlight / createFlight) so App.jsx
+// barely changes.
+//
+// The backing store is reached through a storage provider (lib/storage.js);
+// everything below is provider-agnostic orchestration. Later providers (local
+// device storage, cloud drives) plug into lib/storage.js without touching this
+// file.
 //
 // Offline: every successful load persists the flight index (lib/cache.js);
-// when GitHub is unreachable the persisted copy is served instead, flagged
+// when the backend is unreachable the persisted copy is served instead, flagged
 // via isStale() so the UI can say so.
 //
 // Reloads are fast two ways: readCachedFlights() hands App.jsx the persisted
 // copy for an instant first paint (stale-while-revalidate), and the refresh
-// skips files whose blob SHA has not changed (lib/github.js loadFlights).
+// skips files whose change token has not changed (provider-specific, e.g.
+// GitHub blob SHAs).
 
-import { loadFlights, createFlight as ghCreateFlight } from './lib/github.js'
+import { githubProvider } from './lib/storage.js'
 import { sortFlights } from './lib/logbook.js'
 import { saveFlights, readFlightCache, clearFlightCache } from './lib/cache.js'
 
@@ -35,10 +42,13 @@ export function clearConfig() {
   localStorage.removeItem(LS.repo)
   clearFlightCache()
   cache = null
-  cacheShas = null
+  cacheVersions = null
   stale = false
 }
 
+// Provider config. Phase 0 is GitHub-only, so this stays PAT + repo; later
+// providers bring their own credentials (e.g. a Dropbox token) and this
+// grows per-provider shapes.
 function requireConfig() {
   const { pat, repo } = getConfig()
   if (!pat || !repo) {
@@ -50,11 +60,12 @@ function requireConfig() {
 // ---- flights ----------------------------------------------------------------
 
 // In-memory cache of the last loaded list, so getFlight(id) on a deep link
-// doesn't have to re-fetch everything. `cacheShas` is the path→blob-SHA map
-// for the same list. `stale` marks a load that was served from the persisted
-// offline copy instead of GitHub.
+// doesn't have to re-fetch everything. `cacheVersions` is the provider's
+// path→change-token map for the same list (lib/cache.js persists it under
+// `shas`; GitHub uses blob SHAs). `stale` marks a load that was served from
+// the persisted offline copy instead of the backend.
 let cache = null
-let cacheShas = null
+let cacheVersions = null
 let stale = false
 
 export function isStale() {
@@ -70,15 +81,19 @@ export function readCachedFlights() {
 }
 
 export async function listFlights() {
-  const { pat, repo } = requireConfig()
+  const config = requireConfig()
   try {
-    // Diff against the persisted copy: unchanged files are reused, only
-    // changed/new ones are fetched (typically 1 tree request, no contents).
-    const { flights, errors, shas } = await loadFlights(repo, pat, readFlightCache())
+    // The provider diffs against the persisted copy: unchanged files are
+    // reused, only changed/new ones are fetched (GitHub: typically 1 tree
+    // request, no contents).
+    const { flights, errors, versions } = await githubProvider.load(
+      config,
+      readFlightCache(),
+    )
     cache = flights
-    cacheShas = shas
+    cacheVersions = versions
     stale = false
-    saveFlights(flights, shas)
+    saveFlights(flights, versions)
     if (errors.length) {
       // Surface broken files as a warning rather than failing the whole load.
       console.warn(`aviolog: ${errors.length} flight file(s) skipped:`, errors)
@@ -92,7 +107,7 @@ export async function listFlights() {
       const cached = readFlightCache()
       if (cached) {
         cache = cached.flights
-        cacheShas = cached.shas
+        cacheVersions = cached.shas
         stale = true
         return cached.flights
       }
@@ -109,16 +124,16 @@ export async function getFlight(id) {
 }
 
 export async function createFlight(flight) {
-  const { pat, repo } = requireConfig()
-  const created = await ghCreateFlight(repo, pat, flight)
+  const config = requireConfig()
+  const { flight: created, version } = await githubProvider.create(config, flight)
   // Update the local cache right away so the new flight is visible even if a
   // follow-up reload fails; App.jsx re-fetches the full list on save anyway.
   if (cache) {
     cache = sortFlights([...cache, created])
-    if (created.blobSha) {
-      cacheShas = { ...(cacheShas || {}), [created.path]: created.blobSha }
+    if (version) {
+      cacheVersions = { ...(cacheVersions || {}), [created.path]: version }
     }
-    saveFlights(cache, cacheShas)
+    saveFlights(cache, cacheVersions)
   }
   return created
 }

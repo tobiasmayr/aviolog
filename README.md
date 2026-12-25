@@ -11,6 +11,10 @@ backend of our own.
 - **Data:** your logbook is a git repo with one markdown file per flight under
   `YYYY/`, holding YAML frontmatter (schema below). Corrections are new
   commits — git history is the audit trail.
+- **Storage providers:** the PWA reads and writes through a small provider
+  interface (`web/src/lib/storage.js`), so additional backends (device
+  storage, cloud drives) can plug in later; the git repo is the only one so
+  far.
 - **App:** a Preact PWA (installable, service worker). Connect it to your
   logbook repo with a fine-grained PAT scoped to that repo (Contents:
   Read & write); the PAT stays in your browser's localStorage. Flights are
