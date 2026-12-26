@@ -9,6 +9,7 @@ import {
   flightFilename,
   flightPath,
   sortFlights,
+  parseDuration,
 } from './logbook.js'
 
 const validFlightMD = `---
@@ -118,6 +119,7 @@ test('validate breakdown consistency', () => {
   })()
   const base = () => ({
     date: yesterday, departure: 'EGLF', arrival: 'EGLL',
+    departure_time: '06:25', arrival_time: '07:25',
     aircraft_type: 'C172', registration: 'G-ABCD', total: 1.0,
   })
   const cases = [
@@ -152,9 +154,51 @@ test('validate lowercase place warning', () => {
   })()
   const errs = validateFlight({
     date: yesterday, departure: 'eglf', arrival: 'EGLL',
+    departure_time: '06:25', arrival_time: '07:25',
     aircraft_type: 'C172', registration: 'G-ABCD', total: 1.0,
   })
   assert.ok(errs.some((e) => e.includes('uppercase')), errs.join('; '))
+})
+
+test('validate requires departure/arrival times in HH:MM', () => {
+  const yesterday = (() => {
+    const d = new Date()
+    d.setDate(d.getDate() - 1)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })()
+  const base = () => ({
+    date: yesterday, departure: 'EGLF', arrival: 'EGLL',
+    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.0,
+  })
+  // Missing times are errors, not warnings.
+  const missing = validateFlight(base())
+  assert.ok(missing.some((e) => e.includes('departure_time is required')), missing.join('; '))
+  assert.ok(missing.some((e) => e.includes('arrival_time is required')), missing.join('; '))
+  // Well-formed times validate clean.
+  const f = base()
+  f.departure_time = '06:25'
+  f.arrival_time = '07:25'
+  assert.deepEqual(validateFlight(f), [])
+  // Not zero-padded / out of range: reported, not silently accepted.
+  f.departure_time = '6:25'
+  assert.ok(validateFlight(f).some((e) => e.includes('HH:MM')))
+  f.departure_time = '25:00'
+  assert.ok(validateFlight(f).some((e) => e.includes('HH:MM')))
+})
+
+test('parseDuration converts H:MM to decimal hours', () => {
+  assert.equal(parseDuration('1:12'), 1.2)
+  assert.equal(parseDuration('0:30'), 0.5)
+  assert.equal(parseDuration('2:00'), 2)
+  assert.equal(parseDuration('3:45'), 3.75)
+  assert.equal(parseDuration(' 0:45 '), 0.75)
+  assert.equal(parseDuration('1:5'), 1 + 5 / 60) // single-digit minutes ok
+})
+
+test('parseDuration rejects anything that is not a duration', () => {
+  for (const s of ['', '1.5', 'abc', '1:60', '12:05:05', '-1:00', null, undefined]) {
+    assert.equal(parseDuration(s), null, String(s))
+  }
 })
 
 test('marshal round-trip', () => {

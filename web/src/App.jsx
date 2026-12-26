@@ -19,6 +19,7 @@ import {
   readCachedFlights,
 } from './api.js'
 import { syncNow } from './lib/sync.js'
+import { parseDuration } from './lib/logbook.js'
 import { unzipStore } from './lib/zip.js'
 import { SAMPLE_FLIGHTS } from './lib/samples.js'
 
@@ -605,9 +606,10 @@ const emptyForm = {
   date: new Date().toISOString().slice(0, 10),
   departure: '',
   arrival: '',
+  departure_time: '',
+  arrival_time: '',
   aircraft_type: '',
   registration: '',
-  total: '',
   pic: '',
   copilot: '',
   dual: '',
@@ -619,6 +621,29 @@ const emptyForm = {
   notes: '',
 }
 
+// Duration fields: entered as H:MM, stored as decimal hours (the schema
+// format). `label` is used in parse-error messages.
+const DURATION_FIELDS = [
+  ['pic', 'PIC'],
+  ['copilot', 'Co-pilot'],
+  ['dual', 'Dual'],
+  ['fi', 'FI'],
+  ['night', 'Night'],
+  ['instrument_actual', 'IM actual'],
+  ['instrument_simulated', 'IM simulated'],
+]
+
+// H:MM -> decimal hours, rounded to 4 places (a minute is 0.0167 h — the
+// rounding is far below anything the logbook shows or validates).
+const round4 = (x) => Math.round(x * 10000) / 10000
+
+// "6:25" -> "06:25" (zero-pad so the clock validation accepts it); anything
+// that doesn't look like a clock passes through and gets reported.
+function padClock(s) {
+  const m = s.match(/^(\d{1,2}):(\d{1,2})$/)
+  return m ? `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}` : s
+}
+
 function AddFlight({ onSaved, local }) {
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState(null)
@@ -626,26 +651,51 @@ function AddFlight({ onSaved, local }) {
   const online = useOnline()
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  // Airports are forced to upper case as you type (ICAO); submit upper-cases
+  // them again so a paste can never sneak through lower-case.
+  const setUpper = (key) => (e) =>
+    setForm({ ...form, [key]: e.target.value.toUpperCase() })
+
+  // The total is computed, never entered — the schema's breakdown identity,
+  // total = pic + copilot + dual + fi. Invalid durations read as 0 for the
+  // live display; submit refuses them outright.
+  const dur = (key) => {
+    const v = form[key].trim()
+    return v === '' ? 0 : parseDuration(v) ?? 0
+  }
+  const total = round4(dur('pic') + dur('copilot') + dur('dual') + dur('fi'))
 
   const submit = async (e) => {
     e.preventDefault()
     setError(null)
+    for (const [key, label] of DURATION_FIELDS) {
+      const v = form[key].trim()
+      if (v !== '' && parseDuration(v) === null) {
+        setError(`${label} must be H:MM (e.g. 1:12)`)
+        return
+      }
+    }
     setBusy(true)
-    const num = (v) => (v === '' || v == null ? 0 : Number(v))
+    const hours = (key) => {
+      const v = form[key].trim()
+      return v === '' ? 0 : round4(parseDuration(v))
+    }
     const flight = {
       date: form.date,
       departure: form.departure.trim().toUpperCase(),
       arrival: form.arrival.trim().toUpperCase(),
       aircraft_type: form.aircraft_type.trim(),
       registration: form.registration.trim().toUpperCase(),
-      total: num(form.total),
-      pic: num(form.pic),
-      copilot: num(form.copilot),
-      dual: num(form.dual),
-      fi: num(form.fi),
-      night: num(form.night),
-      instrument_actual: num(form.instrument_actual),
-      instrument_simulated: num(form.instrument_simulated),
+      total,
+      pic: hours('pic'),
+      copilot: hours('copilot'),
+      dual: hours('dual'),
+      fi: hours('fi'),
+      night: hours('night'),
+      instrument_actual: hours('instrument_actual'),
+      instrument_simulated: hours('instrument_simulated'),
+      departure_time: padClock(form.departure_time.trim()),
+      arrival_time: padClock(form.arrival_time.trim()),
       remarks: form.remarks.trim(),
       notes: form.notes.trim(),
     }
@@ -670,6 +720,8 @@ function AddFlight({ onSaved, local }) {
     </label>
   )
 
+  const durationField = (label, key) => field(label, key, { placeholder: 'H:MM' })
+
   return (
     <form class="add-form" onSubmit={submit}>
       <h2>Add flight</h2>
@@ -690,29 +742,50 @@ function AddFlight({ onSaved, local }) {
 
       {field('Date', 'date', { type: 'date', required: true })}
       <div class="row">
-        {field('Departure', 'departure', { required: true, placeholder: 'EGLF', maxlength: 10 })}
-        {field('Arrival', 'arrival', { required: true, placeholder: 'EGLL', maxlength: 10 })}
+        {field('Departure', 'departure', {
+          required: true,
+          placeholder: 'EGLF',
+          maxlength: 10,
+          onInput: setUpper('departure'),
+        })}
+        {field('Arrival', 'arrival', {
+          required: true,
+          placeholder: 'EGLL',
+          maxlength: 10,
+          onInput: setUpper('arrival'),
+        })}
+      </div>
+      <div class="row">
+        {field('Departure time (zulu)', 'departure_time', {
+          required: true,
+          placeholder: '06:25',
+        })}
+        {field('Arrival time (zulu)', 'arrival_time', {
+          required: true,
+          placeholder: '07:25',
+        })}
       </div>
       <div class="row">
         {field('Aircraft type', 'aircraft_type', { required: true, placeholder: 'C172' })}
         {field('Registration', 'registration', { required: true, placeholder: 'G-ABCD', maxlength: 10 })}
       </div>
       <div class="row">
-        {field('Total (h)', 'total', { type: 'number', step: '0.1', min: '0.1', required: true })}
-        {field('PIC (h)', 'pic', { type: 'number', step: '0.1', min: '0' })}
+        {durationField('PIC (h)', 'pic')}
+        {durationField('Co-pilot (h)', 'copilot')}
       </div>
       <div class="row">
-        {field('Co-pilot (h)', 'copilot', { type: 'number', step: '0.1', min: '0' })}
-        {field('Dual (h)', 'dual', { type: 'number', step: '0.1', min: '0' })}
+        {durationField('Dual (h)', 'dual')}
+        {durationField('FI (h)', 'fi')}
       </div>
+      <p class="computed-total">
+        Total <strong>{fmtHM(total)}</strong>
+        <span class="muted"> — computed from PIC + co-pilot + dual + FI</span>
+      </p>
       <div class="row">
-        {field('FI (h)', 'fi', { type: 'number', step: '0.1', min: '0' })}
+        {durationField('Night (h)', 'night')}
+        {durationField('IM actual (h)', 'instrument_actual')}
       </div>
-      <div class="row">
-        {field('Night (h)', 'night', { type: 'number', step: '0.1', min: '0' })}
-        {field('IM actual (h)', 'instrument_actual', { type: 'number', step: '0.1', min: '0' })}
-      </div>
-      {field('IM simulated (h)', 'instrument_simulated', { type: 'number', step: '0.1', min: '0' })}
+      {durationField('IM simulated (h)', 'instrument_simulated')}
       <label>
         Remarks
         <textarea value={form.remarks} onInput={set('remarks')} rows="3" />

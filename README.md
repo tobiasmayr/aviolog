@@ -64,9 +64,11 @@ own. It also runs fully offline on-device with no provider at all.
 date: 2025-03-14
 departure: EGLF          # or point of departure
 arrival: EGLL
+departure_time: "06:25"  # HH:MM zulu
+arrival_time: "07:30"    # HH:MM zulu
 aircraft_type: C172
 registration: G-XXXX
-total: 1.2               # hours, decimal
+total: 1.2               # hours, decimal — computed: pic + copilot + dual + fi
 
 # pilot function time — validated: total = pic + copilot + dual + fi
 pic: 1.0
@@ -78,8 +80,6 @@ fi: 0
 night: 0.3
 instrument_actual: 0
 instrument_simulated: 0
-departure_time: "06:25"  # HH:MM zulu
-arrival_time: "07:30"
 takeoffs: 2
 landings: 2
 instructor: WALZL

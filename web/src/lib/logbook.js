@@ -201,16 +201,40 @@ export function validateFlight(f) {
   if (checkNonNeg('instrument_simulated', f.instrument_simulated))
     checkNotOverTotal('instrument_simulated', f.instrument_simulated)
 
-  const checkClock = (name, v) => {
-    if (v != null && v !== '' && !CLOCK_RE.test(v)) add(`${name} "${v}" must be HH:MM (24h, zulu)`)
+  // Departure/arrival times are mandatory (HH:MM, 24h zulu). Legacy files
+  // without them still load — parseFlight does not validate — but additions
+  // and imports are held to them.
+  const checkRequiredClock = (name, v) => {
+    if (v == null || v === '') {
+      add(`${name} is required`)
+      return
+    }
+    if (!CLOCK_RE.test(v)) add(`${name} "${v}" must be HH:MM (24h, zulu)`)
   }
-  checkClock('departure_time', f.departure_time)
-  checkClock('arrival_time', f.arrival_time)
+  checkRequiredClock('departure_time', f.departure_time)
+  checkRequiredClock('arrival_time', f.arrival_time)
 
   if (f.takeoffs < 0) add('takeoffs must not be negative')
   if (f.landings < 0) add('landings must not be negative')
 
   return errs
+}
+
+// ---- durations (H:MM <-> decimal hours) -------------------------------------
+
+const DURATION_RE = /^(\d{1,2}):(\d{1,2})$/
+
+// Parse a duration in H:MM / HH:MM notation into decimal hours — the storage
+// format for every time field (single-digit minutes are tolerated: "1:5" is
+// 1 h 5 min). Returns null when the value is not a duration ("1.5", "1:60",
+// "" and friends are all invalid; empty means "no time" to the caller).
+export function parseDuration(s) {
+  const m = String(s ?? '').trim().match(DURATION_RE)
+  if (!m) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  if (min > 59) return null
+  return h + min / 60
 }
 
 // ---- render ----------------------------------------------------------------
