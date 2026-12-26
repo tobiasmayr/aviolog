@@ -6,6 +6,7 @@
   --muted: #94a3b8;
   --accent: #38bdf8;
   --error: #f87171;
+  --warn: #fbbf24; /* yellow/light orange — pending sync stripe */
   --radius: 10px;
 }
 
@@ -219,6 +220,34 @@ main {
 .badge-xc {
   background: #f3e8c8; /* muted yellow */
   color: #6b5d1f;
+}
+
+/* Sync-state stripe: a coloured bar on the left edge of a flight row
+   (list cards and table rows). The state class sets --stripe; rows
+   without one render no stripe (transparent fallback).
+   blue  = synced recently   (--accent)
+   yellow = not yet synced   (--warn)
+   red   = stale/conflicting (--error) */
+.state-synced {
+  --stripe: var(--accent);
+}
+
+.state-pending {
+  --stripe: var(--warn);
+}
+
+.state-stale,
+.state-conflict {
+  --stripe: var(--error);
+}
+
+.flight-list a,
+.flight-list .flight-row-static {
+  box-shadow: inset 4px 0 0 var(--stripe, transparent);
+}
+
+.flight-table tbody tr[class*='state-'] td:first-child {
+  border-left: 4px solid var(--stripe);
 }
 
 .empty,

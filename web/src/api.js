@@ -249,9 +249,13 @@ export async function listFlights() {
       shas: versionsFromRecords(storeRecords),
     })
     // Merge into the store (lib/sync.js): repo records win on id, identical
-    // local flights dedupe, colliding-but-different locals are re-pathed and
-    // kept pending for the sync engine to push.
-    const merged = mergeRepoIntoStore(flights, versions, storeRecords)
+    // local flights dedupe, colliding-but-different locals are re-pathed
+    // (flagged conflict) and kept pending for the sync engine to push. On a
+    // complete pull (no file errors), records missing from the repo are
+    // flagged stale — kept, never deleted.
+    const merged = mergeRepoIntoStore(flights, versions, storeRecords, {
+      clean: errors.length === 0,
+    })
     await writeStore(merged.records)
     stale = false
     if (errors.length) {

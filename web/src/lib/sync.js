@@ -61,19 +61,37 @@ function byDate(a, b) {
 // Merge freshly-pulled repo flights into the store records. Pure — returns
 // the next store state plus what changed:
 //
+// `clean` attests the pull was complete (the provider reported no file
+// errors). Only then can a store record missing from the repo be concluded
+// to be genuinely gone there: it is kept but flagged `stale` so the UI can
+// show it. On an incomplete pull nothing is flagged — a missing file may
+// just be a fetch error.
+//
+// `now` stamps the "synced" time (default Date.now(), injectable for tests)
+// on records that just arrived from the repo — a new id, or an unchanged id
+// whose blob SHA changed. Unchanged records keep their previous stamp, so
+// the UI's recently-synced stripe covers pushed *and* pulled-in flights
+// without re-stamping everything on every pull.
+//
 //   records   the merged store records
 //   dropped   local records whose flight already exists in the repo (identical
 //             id and fields — the repo copy stands, nothing is lost)
 //   repathed  new ids of local records re-pathed because a *different* flight
 //             now occupies their id/path in the repo (kept pending, pushed
-//             on top with a -2, -3, … path)
+//             on top with a -2, -3, … path, flagged `conflict`)
 //
 // Repo records win on id. A local record whose id matches a repo record is
 // either dropped (identical) or re-pathed (different flight) — never kept
 // under the same id. A non-local store record missing from the repo (deleted
-// elsewhere) is kept for now; deletion support comes with the edit/delete
-// phase.
-export function mergeRepoIntoStore(repoFlights, versions, storeRecords) {
+// elsewhere) is kept; on a clean pull it is additionally flagged `stale`.
+// Deletion (dropping the record outright) still comes with the edit/delete
+// phase — flagging only makes the state visible.
+export function mergeRepoIntoStore(
+  repoFlights,
+  versions,
+  storeRecords,
+  { clean = false, now = Date.now() } = {},
+) {
   const repoById = new Map(repoFlights.map((f) => [f.id, f]))
   // Paths that must not be handed out again: the repo's, plus every path any
   // store record holds (kept locals and kept non-locals included — a re-
@@ -89,6 +107,15 @@ export function mergeRepoIntoStore(repoFlights, versions, storeRecords) {
   for (const f of repoFlights) {
     const existing = storeRecords.find((r) => r.id === f.id)
     const version = versions[f.path] ?? null
+    // "Synced now" for the recently-synced stripe: a record that just
+    // arrived (new id) or whose content changed (blob SHA differs) is
+    // stamped with `now`; an unchanged record keeps its previous stamp —
+    // its push time if this device pushed it, its arrival time otherwise —
+    // instead of being re-stamped on every pull.
+    const fresh = !existing || existing.version !== version
+    const record = { ...f, version, local: false }
+    const syncedAt = fresh ? now : existing.updatedAt
+    if (syncedAt != null) record.updatedAt = syncedAt
     if (existing?.local && !sameFlight(existing, f)) {
       // Id collision, different flight (same canonical path — e.g. flown at
       // a different time): the repo record stands, the local one is re-pathed
@@ -96,8 +123,8 @@ export function mergeRepoIntoStore(repoFlights, versions, storeRecords) {
       const path = availablePath(flightPath(existing), taken)
       taken.add(path)
       const id = path.split('/').pop().replace(/\.md$/, '')
-      records.push({ ...f, version, local: false })
-      records.push({ ...existing, path, id, local: true })
+      records.push(record)
+      records.push({ ...existing, path, id, local: true, conflict: true })
       repathed.push(id)
       continue
     }
@@ -105,20 +132,20 @@ export function mergeRepoIntoStore(repoFlights, versions, storeRecords) {
       // Identical flight: the repo copy stands. Keep the device's original
       // markdown when we have it — export fidelity.
       dropped.push(f.id)
-      records.push({
-        ...f,
-        version,
-        local: false,
-        markdown: existing.markdown,
-      })
+      records.push({ ...record, markdown: existing.markdown })
       continue
     }
-    records.push({ ...f, version, local: false })
+    records.push(record)
   }
 
   for (const r of storeRecords) {
     if (repoById.has(r.id)) continue // emitted above (repo record, dedupe, or re-path)
-    records.push(r) // pending local record, or a record deleted remotely (kept)
+    // Pending local record, or a record deleted remotely: kept — never
+    // overwritten. On a complete pull a non-local record missing here is
+    // genuinely gone from the repo: flag it stale (the UI shows the state;
+    // nothing is deleted). Pending locals are never stale — they are the
+    // device's own, unsynced work.
+    records.push(clean && !r.local ? { ...r, stale: true } : r)
   }
 
   return { records, dropped, repathed }
@@ -168,11 +195,13 @@ async function runSync(config) {
   const base = await getMeta('baseCommit')
   let merged = null
   if (head !== base) {
-    const { flights, versions } = await githubProvider.load(config, {
+    const { flights, errors, versions } = await githubProvider.load(config, {
       flights: records,
       shas: versionsFromRecords(records),
     })
-    merged = mergeRepoIntoStore(flights, versions, records)
+    merged = mergeRepoIntoStore(flights, versions, records, {
+      clean: !errors.length,
+    })
     records = merged.records
     await putFlightRecords(records)
   }
@@ -194,9 +223,13 @@ async function runSync(config) {
       // between the pull and the push): adopt what the provider returned and
       // drop the old key so the record doesn't linger under it.
       if (created.id !== rec.id) await deleteFlightRecord(rec.id)
+      // A pushed record is synced: drop any conflict flag (the re-pathed
+      // flight now stands in the repo under its own path) and stamp the
+      // sync time the UI's "recently synced" stripe reads.
+      const { conflict: _resolved, ...synced } = rec
       await putFlightRecords([
         {
-          ...rec,
+          ...synced,
           id: created.id,
           path: created.path,
           version: version ?? null,

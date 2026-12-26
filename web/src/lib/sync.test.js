@@ -123,6 +123,7 @@ test('mergeRepoIntoStore re-paths a colliding but different local flight', () =>
   assert.equal(repoRec.local, false)
   const moved = records.find((r) => r.id === repathed[0])
   assert.equal(moved.local, true) // still pending — pushed on top
+  assert.equal(moved.conflict, true) // flagged for the UI's conflict stripe
   assert.equal(moved.path, '2025/2025-06-14-c172-g-oabc-eglf-egll-2.md')
   assert.equal(moved.version, null)
   assert.equal(moved.markdown, local.markdown)
@@ -158,11 +159,75 @@ test('mergeRepoIntoStore re-path collisions stack (-2, -3, …)', () => {
   assert.equal(new Set(records.map((r) => r.id)).size, 3)
 })
 
-test('mergeRepoIntoStore keeps non-local records missing from the repo', () => {
-  // Deleted remotely: kept for now (deletion support comes later), so the
-  // merge never silently loses data.
-  const stale = { ...flight({ id: 'gone', path: '2025/gone.md' }), local: false, version: 'x' }
-  const { records } = mergeRepoIntoStore([], {}, [stale])
+test('mergeRepoIntoStore keeps remote-deleted records, flagging them stale on a clean pull', () => {
+  // Deleted remotely: kept either way (deletion support comes later), so
+  // the merge never silently loses data.
+  const gone = { ...flight({ id: 'gone', path: '2025/gone.md' }), local: false, version: 'x' }
+  // Incomplete pull (default): kept unflagged — a missing file may just be
+  // a fetch error, not a deletion.
+  const { records } = mergeRepoIntoStore([], {}, [gone])
   assert.equal(records.length, 1)
   assert.equal(records[0].id, 'gone')
+  assert.equal(records[0].stale, undefined)
+  // Complete pull: the record is genuinely gone from the repo — flagged
+  // stale for the UI, still kept.
+  const flagged = mergeRepoIntoStore([], {}, [gone], { clean: true })
+  assert.equal(flagged.records.length, 1)
+  assert.equal(flagged.records[0].stale, true)
+})
+
+test('mergeRepoIntoStore never flags pending locals stale', () => {
+  // A pending record is the device's own unsynced work — never "stale",
+  // even on a clean pull where it is (of course) absent from the repo.
+  const local = localRecord()
+  const { records } = mergeRepoIntoStore([], {}, [local], { clean: true })
+  assert.equal(records.length, 1)
+  assert.equal(records[0].local, true)
+  assert.equal(records[0].stale, undefined)
+})
+
+test('mergeRepoIntoStore stamps arrivals and content changes, keeps unchanged stamps', () => {
+  const repo = flight()
+  // New arrival: stamped with `now`.
+  const arrived = mergeRepoIntoStore([repo], { [repo.path]: 'sha-a' }, [], { now: 1000 })
+  assert.equal(arrived.records[0].updatedAt, 1000)
+  // Unchanged (same blob SHA): keeps its previous stamp — a pull must not
+  // re-stamp everything it already knew about.
+  const known = { ...flight(), local: false, version: 'sha-a', updatedAt: 500 }
+  const same = mergeRepoIntoStore([repo], { [repo.path]: 'sha-a' }, [known], { now: 9999 })
+  assert.equal(same.records[0].updatedAt, 500)
+  // Content changed (blob SHA differs): re-stamped.
+  const changed = mergeRepoIntoStore([repo], { [repo.path]: 'sha-b' }, [known], { now: 9999 })
+  assert.equal(changed.records[0].updatedAt, 9999)
+})
+
+test('mergeRepoIntoStore keeps the push stamp when a pushed flight is pulled back', () => {
+  // The push stamped updatedAt and recorded the blob SHA; the next pull sees
+  // the same SHA — the original stamp stands (the record is unchanged).
+  const pushed = { ...flight(), local: false, version: 'sha-a', updatedAt: 700 }
+  const { records } = mergeRepoIntoStore(
+    [flight()],
+    { [flight().path]: 'sha-a' },
+    [pushed],
+    { now: 9999 },
+  )
+  assert.equal(records.length, 1)
+  assert.equal(records[0].local, false)
+  assert.equal(records[0].updatedAt, 700)
+})
+
+test('mergeRepoIntoStore clears the stale flag when the record returns to the repo', () => {
+  // The repo record stands in its place — the stale remnant is superseded,
+  // not merged, so the flag must not survive.
+  const remnant = { ...flight(), local: false, version: 'old-sha', stale: true }
+  const { records } = mergeRepoIntoStore(
+    [flight()],
+    { [flight().path]: 'new-sha' },
+    [remnant],
+    { clean: true },
+  )
+  assert.equal(records.length, 1)
+  assert.equal(records[0].local, false)
+  assert.equal(records[0].version, 'new-sha')
+  assert.equal(records[0].stale, undefined)
 })

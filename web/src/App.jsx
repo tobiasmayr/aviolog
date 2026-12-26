@@ -68,6 +68,44 @@ function fmtHM(x) {
 
 // ---- views -----------------------------------------------------------------
 
+// Sync-state stripe on the left edge of a flight row (list cards and table
+// rows alike). Precedence: conflict/stale (red) over pending (yellow) over
+// recently synced (blue); no stripe when nothing applies.
+//
+//   conflict  re-pathed collision with a repo flight — kept locally, still
+//             pending (set by mergeRepoIntoStore, cleared once pushed)
+//   stale     no longer in the repo (deleted remotely) — kept on this device
+//             (set on a complete pull; the record is never dropped here)
+//   local     pending push — not yet synced
+//   updatedAt synced within the last RECENT_SYNC_MS window. Stamped by the
+//             push loop for flights pushed from here, and by the merge for
+//             flights that arrive from the repo (new id, or a changed blob
+//             SHA) — so pulled-in flights show the stripe too, while
+//             unchanged records keep their original stamp.
+const RECENT_SYNC_MS = 15 * 60 * 1000
+
+function flightState(f) {
+  if (f.conflict)
+    return {
+      cls: 'state-conflict',
+      title:
+        'Sync conflict: a different flight in your repo uses this flight’s identity — kept locally, syncs under a new path',
+    }
+  if (f.stale)
+    return {
+      cls: 'state-stale',
+      title: 'No longer in your repo (deleted remotely) — kept on this device',
+    }
+  if (f.local)
+    return {
+      cls: 'state-pending',
+      title: 'Not yet synced — waiting to push to your repo',
+    }
+  if (f.updatedAt && Date.now() - f.updatedAt <= RECENT_SYNC_MS)
+    return { cls: 'state-synced', title: 'Synced recently' }
+  return null
+}
+
 // One flight's two-line row, shared by the clickable list and the read-only
 // sample preview on the connect screen.
 function FlightRow({ f }) {
@@ -99,19 +137,23 @@ function FlightList({ flights, readOnly = false }) {
     <div class="summary-wrap">
       {flights.length === 0 && <p class="empty">No flights found.</p>}
       <ul class="flight-list">
-        {flights.map((f) => (
-          <li key={f.id}>
-            {readOnly ? (
-              <div class="flight-row-static">
-                <FlightRow f={f} />
-              </div>
-            ) : (
-              <a href={`#/flight/${f.id}`}>
-                <FlightRow f={f} />
-              </a>
-            )}
-          </li>
-        ))}
+        {flights.map((f) => {
+          const state = flightState(f)
+          const cls = state ? ` ${state.cls}` : ''
+          return (
+            <li key={f.id}>
+              {readOnly ? (
+                <div class={`flight-row-static${cls}`} title={state?.title}>
+                  <FlightRow f={f} />
+                </div>
+              ) : (
+                <a href={`#/flight/${f.id}`} class={cls.trim() || undefined} title={state?.title}>
+                  <FlightRow f={f} />
+                </a>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -167,10 +209,12 @@ function FlightTable({ flights, readOnly = false }) {
         <tbody>
           {flights.map((f) => {
             const xc = f.departure !== f.arrival
+            const state = flightState(f)
             return (
               <tr
                 key={f.id}
-                class="flight-row"
+                class={`flight-row${state ? ' ' + state.cls : ''}`}
+                title={state?.title}
                 onClick={readOnly ? undefined : () => (window.location.hash = `#/flight/${f.id}`)}
               >
                 {cols.map((c) => (
