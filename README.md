@@ -68,24 +68,28 @@ departure_time: "06:25"  # HH:MM zulu
 arrival_time: "07:30"    # HH:MM zulu
 aircraft_type: C172
 registration: G-XXXX
-total: 1.2               # hours, decimal — computed: pic + copilot + dual + fi
+total: "1:12"            # H:MM — computed: pic + copilot + dual + fi
 
 # pilot function time — validated: total = pic + copilot + dual + fi
-pic: 1.0
-copilot: 0
-dual: 0
-fi: 0
+pic: "1:00"
+copilot: "0:00"
+dual: "0:00"
+fi: "0:00"
 
 # optional
-night: 0.3
-instrument_actual: 0
-instrument_simulated: 0
+night: "0:18"
+instrument_actual: "0:00"
+instrument_simulated: "0:00"
 takeoffs: 2
 landings: 2
 instructor: WALZL
 remarks: "Route/condition/training notes"  # public
 notes: "..."                                 # private, never shown to third parties
 ```
+
+Durations are `H:MM` strings, always quoted — an unquoted `1:12` is a YAML
+1.1 sexagesimal literal that many parsers read as 72. They are exact
+(integer minutes); the old decimal-hours format is not read.
 
 ## Layout
 

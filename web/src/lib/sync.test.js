@@ -16,18 +16,18 @@ function flight(over = {}) {
     arrival: 'EGLL',
     aircraft_type: 'C172',
     registration: 'G-OABC',
-    total: 1.5,
-    pic: 1.5,
-    copilot: 0,
-    dual: 0,
-    fi: 0,
-    night: 0,
-    instrument_actual: 0,
-    instrument_simulated: 0,
+    total: '1:30',
+    pic: '1:30',
+    copilot: '',
+    dual: '',
+    fi: '',
+    night: '',
+    instrument_actual: '',
+    instrument_simulated: '',
     remarks: '',
     notes: '',
-    departure_time: 9,
-    arrival_time: 10.5,
+    departure_time: '09:00',
+    arrival_time: '10:30',
     takeoffs: 2,
     landings: 2,
     instructor: '',
@@ -47,8 +47,8 @@ test('sameFlight compares the schema fields, ignoring record metadata', () => {
   const reordered = Object.fromEntries(Object.entries(flight()).reverse())
   assert.equal(sameFlight(flight(), reordered), true)
   // Different flight on the same canonical path (flown at another time).
-  assert.equal(sameFlight(flight(), flight({ departure_time: 8 })), false)
-  assert.equal(sameFlight(flight(), flight({ total: 2 })), false)
+  assert.equal(sameFlight(flight(), flight({ departure_time: '08:00' })), false)
+  assert.equal(sameFlight(flight(), flight({ total: '2:00' })), false)
   // Extra metadata fields (id/path/local/markdown) are not schema fields.
   assert.equal(
     sameFlight({ ...flight(), local: true }, { ...flight(), id: 'other', path: 'x.md' }),
@@ -69,8 +69,8 @@ test('mergeRepoIntoStore adds repo records and keeps unrelated locals', () => {
   // A repo flight unrelated to either local (different id and path).
   const repo = flight({
     date: '2025-06-13',
-    departure_time: 7,
-    arrival_time: 8.5,
+    departure_time: '07:00',
+    arrival_time: '08:30',
     id: '2025-06-13-c172-g-oabc-eglf-egll',
     path: '2025/2025-06-13-c172-g-oabc-eglf-egll.md',
   })
@@ -110,7 +110,7 @@ test('mergeRepoIntoStore drops an identical local flight (repo copy stands)', ()
 test('mergeRepoIntoStore re-paths a colliding but different local flight', () => {
   // Same canonical path and id, different flight (flown at another time).
   const local = localRecord()
-  const repo = flight({ departure_time: 8, arrival_time: 9.5 })
+  const repo = flight({ departure_time: '08:00', arrival_time: '09:30' })
   const { records, dropped, repathed } = mergeRepoIntoStore(
     [repo],
     { [repo.path]: 'sha-repo' },
@@ -134,10 +134,10 @@ test('mergeRepoIntoStore re-paths a colliding but different local flight', () =>
 test('mergeRepoIntoStore re-path collisions stack (-2, -3, …)', () => {
   // Two locals collide with the same repo path; each gets its own new path.
   const l1 = localRecord()
-  const l2 = localRecord({ departure_time: 8 })
+  const l2 = localRecord({ departure_time: '08:00' })
   l2.id = '2025-06-14-c172-g-oabc-eglf-egll-2'
   l2.path = '2025/2025-06-14-c172-g-oabc-eglf-egll-2.md'
-  const repo = flight({ departure_time: 7 })
+  const repo = flight({ departure_time: '07:00' })
   const { records, repathed } = mergeRepoIntoStore(
     [repo],
     { [repo.path]: 'sha-repo' },

@@ -2,18 +2,18 @@
 // `logbook` package. Pure ESM, no dependencies — runs in the browser
 // (client-side variant) and under `node --test` alike.
 //
-// Times are decimal hours. Pilot-function breakdown follows EASA AMC1 FCL.050.
+// Durations are stored as quoted "H:MM" strings (exact integer minutes — no
+// binary floating point). Pilot-function breakdown follows EASA AMC1 FCL.050.
 
 const FRONTMATTER_DELIMITER = '---'
-const TIME_TOLERANCE = 0.05 // hours; rounding slack for breakdown sums
-const MAX_FLIGHT_HOURS = 24.0
+const MAX_FLIGHT_MINUTES = 24 * 60 // a single flight never exceeds 24 h
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const CLOCK_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
 
 // Field schema in declaration order (mirrors the Go Flight struct). `always`
 // fields render even when empty; the rest use yaml omitempty semantics.
-// type: 'date' | 'time' | 'str' | 'num' | 'int'
+// type: 'date' | 'time' | 'str' | 'int' | 'duration'
 // The schema, in render order. Exported for the sync engine, which compares
 // flights field-by-field (sameFlight) to tell "the same flight" from "a
 // different flight that happens to collide on path".
@@ -23,14 +23,14 @@ export const FIELDS = [
   { key: 'arrival', type: 'str', always: true },
   { key: 'aircraft_type', type: 'str', always: true },
   { key: 'registration', type: 'str', always: true },
-  { key: 'total', type: 'num', always: true },
-  { key: 'pic', type: 'num' },
-  { key: 'copilot', type: 'num' },
-  { key: 'dual', type: 'num' },
-  { key: 'fi', type: 'num' },
-  { key: 'night', type: 'num' },
-  { key: 'instrument_actual', type: 'num' },
-  { key: 'instrument_simulated', type: 'num' },
+  { key: 'total', type: 'duration', always: true },
+  { key: 'pic', type: 'duration' },
+  { key: 'copilot', type: 'duration' },
+  { key: 'dual', type: 'duration' },
+  { key: 'fi', type: 'duration' },
+  { key: 'night', type: 'duration' },
+  { key: 'instrument_actual', type: 'duration' },
+  { key: 'instrument_simulated', type: 'duration' },
   { key: 'remarks', type: 'str', freeText: true },
   { key: 'notes', type: 'str', freeText: true },
   { key: 'departure_time', type: 'time' },
@@ -110,8 +110,8 @@ export function parseFlight(text, path) {
   const f = {}
   for (const field of FIELDS) {
     const v = raw[field.key] ?? ''
-    if (field.type === 'num') f[field.key] = v === '' ? 0 : Number(v)
-    else if (field.type === 'int') f[field.key] = v === '' ? 0 : parseInt(v, 10)
+    if (field.type === 'int') f[field.key] = v === '' ? 0 : parseInt(v, 10)
+    else if (field.type === 'duration') f[field.key] = normalizeDuration(v)
     else f[field.key] = v
   }
   f.id = path.split('/').pop().replace(/\.md$/, '')
@@ -167,39 +167,55 @@ export function validateFlight(f) {
   if (!f.aircraft_type) add('aircraft_type is required')
   if (!f.registration) add('registration is required')
 
-  if (!(f.total > 0)) {
-    add('total must be > 0')
-  } else if (f.total > MAX_FLIGHT_HOURS) {
-    add(`total ${f.total.toFixed(2)} h exceeds ${MAX_FLIGHT_HOURS} h cap`)
-  }
-
-  const checkNonNeg = (name, v) => {
-    if (v < 0) {
-      add(`${name} must not be negative`)
-      return false
+  // Durations are "H:MM" strings; every numeric check parses them to exact
+  // integer minutes — no rounding slack, the breakdown sum is exact. A value
+  // that is not a duration is reported once, here, and skipped afterwards.
+  // Non-negativity is structural: H:MM cannot express negative time.
+  const durMin = (key) => {
+    const v = f[key]
+    if (v == null || v === '') return 0
+    const m = parseDuration(v)
+    if (m === null) {
+      add(`${key} "${v}" must be H:MM (e.g. 1:12)`)
+      return null
     }
-    return true
+    return m
   }
-  const checkNotOverTotal = (name, v) => {
-    if (f.total > 0 && v > f.total + TIME_TOLERANCE) {
-      add(`${name} ${v.toFixed(2)} h exceeds total ${f.total.toFixed(2)} h`)
+
+  const totalMin = durMin('total')
+  if (totalMin !== null) {
+    if (!(totalMin > 0)) add('total must be > 0')
+    else if (totalMin > MAX_FLIGHT_MINUTES)
+      add(`total "${f.total}" exceeds the ${MAX_FLIGHT_MINUTES / 60} h cap`)
+  }
+
+  const checkNotOverTotal = (name, vMin) => {
+    if (totalMin > 0 && vMin > totalMin) {
+      add(`${name} "${f[name]}" exceeds total "${f.total}"`)
     }
   }
-  if (checkNonNeg('pic', f.pic)) checkNotOverTotal('pic', f.pic)
-  if (checkNonNeg('copilot', f.copilot)) checkNotOverTotal('copilot', f.copilot)
-  if (checkNonNeg('dual', f.dual)) checkNotOverTotal('dual', f.dual)
-  if (checkNonNeg('fi', f.fi)) checkNotOverTotal('fi', f.fi)
+  const picMin = durMin('pic')
+  const copilotMin = durMin('copilot')
+  const dualMin = durMin('dual')
+  const fiMin = durMin('fi')
+  if (picMin !== null) checkNotOverTotal('pic', picMin)
+  if (copilotMin !== null) checkNotOverTotal('copilot', copilotMin)
+  if (dualMin !== null) checkNotOverTotal('dual', dualMin)
+  if (fiMin !== null) checkNotOverTotal('fi', fiMin)
 
-  const sum = (f.pic || 0) + (f.copilot || 0) + (f.dual || 0) + (f.fi || 0)
-  if (f.total > 0 && sum > f.total + TIME_TOLERANCE) {
-    add(`pic+copilot+dual+fi ${sum.toFixed(2)} h exceeds total ${f.total.toFixed(2)} h`)
+  if (totalMin !== null && totalMin > 0 && [picMin, copilotMin, dualMin, fiMin].every((m) => m !== null)) {
+    const sum = picMin + copilotMin + dualMin + fiMin
+    if (sum > totalMin) {
+      add(`pic+copilot+dual+fi "${formatDuration(sum)}" exceeds total "${f.total}"`)
+    }
   }
 
-  if (checkNonNeg('night', f.night)) checkNotOverTotal('night', f.night)
-  if (checkNonNeg('instrument_actual', f.instrument_actual))
-    checkNotOverTotal('instrument_actual', f.instrument_actual)
-  if (checkNonNeg('instrument_simulated', f.instrument_simulated))
-    checkNotOverTotal('instrument_simulated', f.instrument_simulated)
+  const nightMin = durMin('night')
+  if (nightMin !== null) checkNotOverTotal('night', nightMin)
+  const imActualMin = durMin('instrument_actual')
+  if (imActualMin !== null) checkNotOverTotal('instrument_actual', imActualMin)
+  const imSimMin = durMin('instrument_simulated')
+  if (imSimMin !== null) checkNotOverTotal('instrument_simulated', imSimMin)
 
   // Departure/arrival times are mandatory (HH:MM, 24h zulu). Legacy files
   // without them still load — parseFlight does not validate — but additions
@@ -220,21 +236,37 @@ export function validateFlight(f) {
   return errs
 }
 
-// ---- durations (H:MM <-> decimal hours) -------------------------------------
+// ---- durations (H:MM) -------------------------------------------------------
 
 const DURATION_RE = /^(\d{1,2}):(\d{1,2})$/
 
-// Parse a duration in H:MM / HH:MM notation into decimal hours — the storage
-// format for every time field (single-digit minutes are tolerated: "1:5" is
-// 1 h 5 min). Returns null when the value is not a duration ("1.5", "1:60",
-// "" and friends are all invalid; empty means "no time" to the caller).
+// Parse a duration in H:MM / HH:MM notation into total minutes — the unit
+// every numeric check and running total is computed in (integer, exact).
+// Single-digit minutes are tolerated: "1:5" is 1 h 5 min. Returns null when
+// the value is not a duration ("1.5", "1:60", "" and friends are all
+// invalid; empty means "no time" to the caller).
 export function parseDuration(s) {
   const m = String(s ?? '').trim().match(DURATION_RE)
   if (!m) return null
-  const h = Number(m[1])
   const min = Number(m[2])
   if (min > 59) return null
-  return h + min / 60
+  return Number(m[1]) * 60 + min
+}
+
+// Canonical "H:MM" spelling of a duration string ("1:5" -> "1:05",
+// "01:30" -> "1:30"). Input that is not a duration comes back trimmed but
+// unchanged — parseFlight is lenient; validateFlight reports the problem.
+export function normalizeDuration(s) {
+  const t = String(s ?? '').trim()
+  if (parseDuration(t) === null) return t
+  const m = t.match(DURATION_RE)
+  return `${Number(m[1])}:${m[2].padStart(2, '0')}`
+}
+
+// Total minutes -> "H:MM" (inverse of parseDuration; 135 -> "2:15").
+export function formatDuration(minutes) {
+  const m = Math.round(minutes)
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`
 }
 
 // ---- render ----------------------------------------------------------------
@@ -268,8 +300,10 @@ function needsQuoting(s) {
 
 function renderValue(field, value) {
   switch (field.type) {
-    case 'num':
-      return String(value)
+    case 'duration':
+      // Quoted always: an unquoted 1:12 is a YAML 1.1 sexagesimal literal
+      // that many parsers read as 72.
+      return doubleQuote(String(value))
     case 'int':
       return String(value)
     case 'date':
@@ -286,7 +320,13 @@ function renderValue(field, value) {
 }
 
 function isEmpty(field, value) {
-  if (field.type === 'num' || field.type === 'int') {
+  if (field.type === 'duration') {
+    // Zero duration = omitted (omitempty semantics, as with the old decimal
+    // format); a malformed value is not empty — it renders quoted and gets
+    // reported by validateFlight.
+    return value == null || value === '' || parseDuration(value) === 0
+  }
+  if (field.type === 'int') {
     return value == null || Number.isNaN(value) || value === 0
   }
   return value == null || value === ''

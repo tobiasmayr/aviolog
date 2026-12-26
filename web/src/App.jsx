@@ -19,7 +19,7 @@ import {
   readCachedFlights,
 } from './api.js'
 import { syncNow } from './lib/sync.js'
-import { parseDuration } from './lib/logbook.js'
+import { parseDuration, formatDuration, normalizeDuration } from './lib/logbook.js'
 import { unzipStore } from './lib/zip.js'
 import { SAMPLE_FLIGHTS } from './lib/samples.js'
 
@@ -57,12 +57,13 @@ function useOnline() {
   return online
 }
 
-// Display helper: decimal hours -> H:MM (logbook convention).
-// Stored data stays decimal in the markdown files.
+// Display helper: "H:MM" duration -> H:MM (logbook convention). Durations
+// are stored as quoted "H:MM" strings; parse defensively so an odd value in
+// the store shows as "–" rather than leaking through.
 function fmtHM(x) {
-  if (!x) return '–'
-  const total = Math.round(x * 60)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+  if (x == null || x === '') return '–'
+  const m = parseDuration(x)
+  return m === null ? '–' : formatDuration(m)
 }
 
 // ---- views -----------------------------------------------------------------
@@ -83,8 +84,8 @@ function FlightRow({ f }) {
         <span>
           {f.aircraft_type} {f.registration}
         </span>
-        {f.night > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
-        {f.pic > 0 && <span class="badge">PIC</span>}
+        {parseDuration(f.night) > 0 && <span class="badge">night {fmtHM(f.night)}</span>}
+        {parseDuration(f.pic) > 0 && <span class="badge">PIC</span>}
         {f.departure !== f.arrival && <span class="badge badge-xc">XC</span>}
       </div>
     </>
@@ -135,7 +136,10 @@ function FlightTable({ flights, readOnly = false }) {
     { h: 'Dual', get: (f) => f.dual, num: true },
     { h: 'FI', get: (f) => f.fi, num: true },
     { h: 'Night', get: (f) => f.night, num: true },
-    { h: 'IM', get: (f) => (f.instrument_actual || 0) + (f.instrument_simulated || 0), num: true },
+    { h: 'IM', num: true, get: (f) => {
+        const m = (parseDuration(f.instrument_actual) || 0) + (parseDuration(f.instrument_simulated) || 0)
+        return m > 0 ? formatDuration(m) : ''
+      } },
     { h: 'T/O', get: (f) => f.takeoffs, count: true },
     { h: 'LND', get: (f) => f.landings, count: true },
     { h: 'Remarks', get: (f) => f.remarks },
@@ -244,7 +248,8 @@ function FlightDetail({ id, samples }) {
     ['Departure time', flight.departure_time],
     ['Arrival time', flight.arrival_time],
     ['Instructor', flight.instructor],
-  ].filter(([k, v]) => k === 'Total' || (v !== undefined && v !== null && v !== '' && v !== 0 && v !== '–'))
+  // A zero duration ("0:00") is hidden like the old decimal 0 was.
+  ].filter(([k, v]) => k === 'Total' || (v !== undefined && v !== null && v !== '' && v !== 0 && v !== '–' && parseDuration(v) !== 0))
 
   const fromSamples = !!(samples && flight && samples.some((f) => f.id === flight.id))
 
@@ -293,15 +298,16 @@ function Summary({ flights, demo }) {
       ims: 0,
       landings: 0,
     })
+    // Durations sum as exact integer minutes ("H:MM" -> minutes).
     t.count++
-    t.total += f.total
-    t.pic += f.pic || 0
-    t.copilot += f.copilot || 0
-    t.dual += f.dual || 0
-    t.fi += f.fi || 0
-    t.night += f.night || 0
-    t.im += f.instrument_actual || 0
-    t.ims += f.instrument_simulated || 0
+    t.total += parseDuration(f.total) || 0
+    t.pic += parseDuration(f.pic) || 0
+    t.copilot += parseDuration(f.copilot) || 0
+    t.dual += parseDuration(f.dual) || 0
+    t.fi += parseDuration(f.fi) || 0
+    t.night += parseDuration(f.night) || 0
+    t.im += parseDuration(f.instrument_actual) || 0
+    t.ims += parseDuration(f.instrument_simulated) || 0
     t.landings += f.landings || 0
   }
   // Totals across all types, for the footer row.
@@ -352,13 +358,13 @@ function Summary({ flights, demo }) {
                 <tr key={t}>
                   <th class="sticky-col">{t}</th>
                   <td>{s.count}</td>
-                  <td>{fmtHM(s.total)}</td>
-                  <td>{fmtHM(s.pic)}</td>
-                  <td>{fmtHM(s.copilot)}</td>
-                  <td>{fmtHM(s.dual)}</td>
-                  <td>{fmtHM(s.fi)}</td>
-                  <td>{fmtHM(s.night)}</td>
-                  <td>{fmtHM(s.im)}</td>
+                  <td>{formatDuration(s.total)}</td>
+                  <td>{formatDuration(s.pic)}</td>
+                  <td>{formatDuration(s.copilot)}</td>
+                  <td>{formatDuration(s.dual)}</td>
+                  <td>{formatDuration(s.fi)}</td>
+                  <td>{formatDuration(s.night)}</td>
+                  <td>{formatDuration(s.im)}</td>
                   <td>{s.landings || ''}</td>
                 </tr>
               )
@@ -366,13 +372,13 @@ function Summary({ flights, demo }) {
             <tr class="total-row">
               <th class="sticky-col">Total</th>
               <td>{grand.count}</td>
-              <td>{fmtHM(grand.total)}</td>
-              <td>{fmtHM(grand.pic)}</td>
-              <td>{fmtHM(grand.copilot)}</td>
-              <td>{fmtHM(grand.dual)}</td>
-              <td>{fmtHM(grand.fi)}</td>
-              <td>{fmtHM(grand.night)}</td>
-              <td>{fmtHM(grand.im)}</td>
+              <td>{formatDuration(grand.total)}</td>
+              <td>{formatDuration(grand.pic)}</td>
+              <td>{formatDuration(grand.copilot)}</td>
+              <td>{formatDuration(grand.dual)}</td>
+              <td>{formatDuration(grand.fi)}</td>
+              <td>{formatDuration(grand.night)}</td>
+              <td>{formatDuration(grand.im)}</td>
               <td>{grand.landings || ''}</td>
             </tr>
           </tbody>
@@ -628,8 +634,8 @@ const emptyForm = {
   notes: '',
 }
 
-// Duration fields: entered as H:MM, stored as decimal hours (the schema
-// format). `label` is used in parse-error messages.
+// Duration fields: entered and stored as H:MM (the schema format).
+// `label` is used in parse-error messages.
 const DURATION_FIELDS = [
   ['pic', 'PIC'],
   ['copilot', 'Co-pilot'],
@@ -639,10 +645,6 @@ const DURATION_FIELDS = [
   ['instrument_actual', 'IM actual'],
   ['instrument_simulated', 'IM simulated'],
 ]
-
-// H:MM -> decimal hours, rounded to 4 places (a minute is 0.0167 h — the
-// rounding is far below anything the logbook shows or validates).
-const round4 = (x) => Math.round(x * 10000) / 10000
 
 // "6:25" -> "06:25" (zero-pad so the clock validation accepts it); anything
 // that doesn't look like a clock passes through and gets reported.
@@ -691,13 +693,13 @@ function AddFlight({ onSaved, local }) {
     setForm({ ...form, [key]: normalizeTime(e.target.value, padHours) })
 
   // The total is computed, never entered — the schema's breakdown identity,
-  // total = pic + copilot + dual + fi. Invalid durations read as 0 for the
-  // live display; submit refuses them outright.
-  const dur = (key) => {
+  // total = pic + copilot + dual + fi, summed as exact integer minutes.
+  // Invalid durations read as 0 for the live display; submit refuses them.
+  const durMin = (key) => {
     const v = form[key].trim()
     return v === '' ? 0 : parseDuration(v) ?? 0
   }
-  const total = round4(dur('pic') + dur('copilot') + dur('dual') + dur('fi'))
+  const total = formatDuration(durMin('pic') + durMin('copilot') + durMin('dual') + durMin('fi'))
 
   const submit = async (e) => {
     e.preventDefault()
@@ -710,9 +712,9 @@ function AddFlight({ onSaved, local }) {
       }
     }
     setBusy(true)
-    const hours = (key) => {
+    const dur = (key) => {
       const v = form[key].trim()
-      return v === '' ? 0 : round4(parseDuration(v))
+      return v === '' ? '' : normalizeDuration(v)
     }
     const flight = {
       date: form.date,
@@ -721,13 +723,13 @@ function AddFlight({ onSaved, local }) {
       aircraft_type: form.aircraft_type.trim().toUpperCase(),
       registration: form.registration.trim().toUpperCase(),
       total,
-      pic: hours('pic'),
-      copilot: hours('copilot'),
-      dual: hours('dual'),
-      fi: hours('fi'),
-      night: hours('night'),
-      instrument_actual: hours('instrument_actual'),
-      instrument_simulated: hours('instrument_simulated'),
+      pic: dur('pic'),
+      copilot: dur('copilot'),
+      dual: dur('dual'),
+      fi: dur('fi'),
+      night: dur('night'),
+      instrument_actual: dur('instrument_actual'),
+      instrument_simulated: dur('instrument_simulated'),
       departure_time: padClock(form.departure_time.trim()),
       arrival_time: padClock(form.arrival_time.trim()),
       remarks: form.remarks.trim(),
@@ -827,7 +829,7 @@ function AddFlight({ onSaved, local }) {
         {durationField('FI (h)', 'fi')}
       </div>
       <p class="computed-total">
-        Total <strong>{fmtHM(total)}</strong>
+        Total <strong>{total}</strong>
         <span class="muted"> — computed from PIC + co-pilot + dual + FI</span>
       </p>
       <div class="row">

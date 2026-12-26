@@ -10,6 +10,8 @@ import {
   flightPath,
   sortFlights,
   parseDuration,
+  normalizeDuration,
+  formatDuration,
 } from './logbook.js'
 
 const validFlightMD = `---
@@ -18,10 +20,10 @@ departure: EGLF
 arrival: EGLL
 aircraft_type: C172
 registration: G-ABCD
-total: 1.2
-dual: 1.0
-pic: 0.2
-night: 0.3
+total: "1:12"
+dual: "1:00"
+pic: "0:12"
+night: "0:18"
 remarks: Refresher circuit practice.
 notes: Private note about the weather.
 ---
@@ -35,9 +37,9 @@ test('parse valid flight', () => {
   const f = mustParse(validFlightMD)
   assert.equal(f.id, 'test')
   assert.equal(f.date, '2025-03-14')
-  assert.equal(f.total, 1.2)
-  assert.equal(f.dual, 1.0)
-  assert.equal(f.night, 0.3)
+  assert.equal(f.total, '1:12')
+  assert.equal(f.dual, '1:00')
+  assert.equal(f.night, '0:18')
   assert.equal(f.remarks, 'Refresher circuit practice.')
   assert.equal(f.notes, 'Private note about the weather.')
 })
@@ -49,8 +51,8 @@ departure: LIRF
 arrival: LIRF
 aircraft_type: C152
 registration: I-ABCD
-total: 1
-dual: 1
+total: "1:00"
+dual: "1:00"
 departure_time: "06:25"
 arrival_time: "07:25"
 takeoffs: 2
@@ -82,7 +84,7 @@ departure: EGLF
 arrival: EGLL
 aircraft_type: C172
 registration: G-ABCD
-total: 1.0
+total: "1:00"
 ---
 
 notes: legacy body note
@@ -120,17 +122,19 @@ test('validate breakdown consistency', () => {
   const base = () => ({
     date: yesterday, departure: 'EGLF', arrival: 'EGLL',
     departure_time: '06:25', arrival_time: '07:25',
-    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.0,
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:00',
   })
   const cases = [
-    ['dual over total', (f) => (f.dual = 1.5), 'dual', false],
-    ['pic over total', (f) => (f.pic = 1.5), 'pic', false],
-    ['copilot over total', (f) => (f.copilot = 1.5), 'copilot', false],
-    ['fi over total', (f) => (f.fi = 1.5), 'fi', false],
-    ['breakdown over total', (f) => { f.pic = 0.6; f.dual = 0.6 }, 'pic+copilot+dual+fi', false],
-    ['night over total', (f) => (f.night = 1.2), 'night', false],
-    ['negative total', (f) => (f.total = -1), 'total', false],
-    ['total over cap', (f) => (f.total = 30), 'cap', false],
+    ['dual over total', (f) => (f.dual = '1:30'), 'dual', false],
+    ['pic over total', (f) => (f.pic = '1:30'), 'pic', false],
+    ['copilot over total', (f) => (f.copilot = '1:30'), 'copilot', false],
+    ['fi over total', (f) => (f.fi = '1:30'), 'fi', false],
+    ['breakdown over total', (f) => { f.pic = '0:36'; f.dual = '0:36' }, 'pic+copilot+dual+fi', false],
+    ['night over total', (f) => (f.night = '1:12'), 'night', false],
+    ['negative total', (f) => (f.total = '-1:00'), 'total', false],
+    ['zero total', (f) => (f.total = '0:00'), 'total must be > 0', false],
+    ['total over cap', (f) => (f.total = '30:00'), 'cap', false],
+    ['decimal total not a duration', (f) => (f.total = 1.2), 'total', false],
     ['zero breakdown ok', () => {}, '', true],
   ]
   for (const [name, mut, want, noErr] of cases) {
@@ -155,7 +159,7 @@ test('validate lowercase place warning', () => {
   const errs = validateFlight({
     date: yesterday, departure: 'eglf', arrival: 'EGLL',
     departure_time: '06:25', arrival_time: '07:25',
-    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.0,
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:00',
   })
   assert.ok(errs.some((e) => e.includes('uppercase')), errs.join('; '))
 })
@@ -168,7 +172,7 @@ test('validate requires departure/arrival times in HH:MM', () => {
   })()
   const base = () => ({
     date: yesterday, departure: 'EGLF', arrival: 'EGLL',
-    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.0,
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:00',
   })
   // Missing times are errors, not warnings.
   const missing = validateFlight(base())
@@ -186,19 +190,80 @@ test('validate requires departure/arrival times in HH:MM', () => {
   assert.ok(validateFlight(f).some((e) => e.includes('HH:MM')))
 })
 
-test('parseDuration converts H:MM to decimal hours', () => {
-  assert.equal(parseDuration('1:12'), 1.2)
-  assert.equal(parseDuration('0:30'), 0.5)
-  assert.equal(parseDuration('2:00'), 2)
-  assert.equal(parseDuration('3:45'), 3.75)
-  assert.equal(parseDuration(' 0:45 '), 0.75)
-  assert.equal(parseDuration('1:5'), 1 + 5 / 60) // single-digit minutes ok
+test('parseDuration converts H:MM to exact minutes', () => {
+  assert.equal(parseDuration('1:12'), 72)
+  assert.equal(parseDuration('0:30'), 30)
+  assert.equal(parseDuration('2:00'), 120)
+  assert.equal(parseDuration('3:45'), 225)
+  assert.equal(parseDuration(' 0:45 '), 45)
+  assert.equal(parseDuration('1:5'), 65) // single-digit minutes ok
 })
 
 test('parseDuration rejects anything that is not a duration', () => {
   for (const s of ['', '1.5', 'abc', '1:60', '12:05:05', '-1:00', null, undefined]) {
     assert.equal(parseDuration(s), null, String(s))
   }
+})
+
+test('normalizeDuration canonicalises H:MM', () => {
+  assert.equal(normalizeDuration('1:5'), '1:05')
+  assert.equal(normalizeDuration('10:30'), '10:30')
+  assert.equal(normalizeDuration('01:30'), '1:30') // hours unpadded
+  assert.equal(normalizeDuration(' 1:12 '), '1:12')
+  assert.equal(normalizeDuration(''), '')
+  // Not a duration: trimmed but unchanged — validateFlight reports it.
+  assert.equal(normalizeDuration('1.5'), '1.5')
+  assert.equal(normalizeDuration('1:60'), '1:60')
+})
+
+test('formatDuration renders minutes as H:MM', () => {
+  assert.equal(formatDuration(72), '1:12')
+  assert.equal(formatDuration(5), '0:05')
+  assert.equal(formatDuration(0), '0:00')
+  assert.equal(formatDuration(1440), '24:00')
+  // Round-trips through parseDuration.
+  for (const m of [0, 1, 59, 60, 95, 1439]) {
+    assert.equal(parseDuration(formatDuration(m)), m)
+  }
+})
+
+test('durations render quoted (unquoted 1:12 is a YAML sexagesimal)', () => {
+  const f = {
+    date: '2025-03-14', departure: 'EGLF', arrival: 'EGLL',
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:12', pic: '1:12',
+  }
+  const md = renderFrontmatter(f)
+  assert.ok(md.includes('total: "1:12"'), md)
+  assert.ok(md.includes('pic: "1:12"'), md)
+  assert.ok(!/^total: 1:12$/m.test(md), 'unquoted duration must not leak out')
+  const f2 = mustParse(md)
+  assert.equal(f2.total, '1:12')
+  assert.equal(f2.pic, '1:12')
+})
+
+test('parseFlight normalises durations on read', () => {
+  const md = `---
+date: 2025-03-14
+departure: EGLF
+arrival: EGLL
+aircraft_type: C172
+registration: G-ABCD
+total: "1:5"
+---
+`
+  assert.equal(mustParse(md).total, '1:05')
+})
+
+test('render omits zero durations', () => {
+  const f = {
+    date: '2025-03-14', departure: 'EGLF', arrival: 'EGLL',
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:00',
+    night: '0:00', pic: '',
+  }
+  const md = renderFrontmatter(f)
+  assert.ok(!md.includes('night:'), 'zero night should be omitted')
+  assert.ok(!md.includes('pic:'), 'empty pic should be omitted')
+  assert.ok(md.includes('total: "1:00"'), md)
 })
 
 test('marshal round-trip', () => {
@@ -214,7 +279,7 @@ test('marshal round-trip', () => {
 test('render omits zero-valued optional fields, quotes date', () => {
   const f = {
     date: '2025-03-14', departure: 'EGLF', arrival: 'EGLL',
-    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.2,
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:12',
   }
   const md = renderFrontmatter(f)
   assert.ok(md.startsWith('---\n'))
@@ -254,7 +319,7 @@ test('sortFlights does not mutate input', () => {
 test('render quotes free-text remarks and notes', () => {
   const f = {
     date: '2025-03-14', departure: 'EGLF', arrival: 'EGLL',
-    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.2,
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:12',
     remarks: 'Circuit practice', notes: 'Passenger briefing',
   }
   const md = renderFrontmatter(f)
@@ -267,7 +332,7 @@ test('render quotes free-text remarks and notes', () => {
 test('free-text with special chars and newlines round-trips', () => {
   const f = {
     date: '2025-03-14', departure: 'EGLF', arrival: 'EGLL',
-    aircraft_type: 'C172', registration: 'G-ABCD', total: 1.2,
+    aircraft_type: 'C172', registration: 'G-ABCD', total: '1:12',
     remarks: 'hold @PBS1, 01 GRASS; "brief"',
     notes: 'line1\nline2\ttabbed',
   }

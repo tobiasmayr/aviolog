@@ -186,7 +186,7 @@ export function availablePath(basePath, existing) {
 
 // Commit message matching the Go server's format.
 function commitMessage(f) {
-  return `flight: ${f.date} ${f.departure}→${f.arrival} ${f.aircraft_type} ${f.registration} (${f.total}h)`
+  return `flight: ${f.date} ${f.departure}→${f.arrival} ${f.aircraft_type} ${f.registration} (${f.total})`
 }
 
 // Create a new flight: validate, disambiguate the path, render, and PUT.
