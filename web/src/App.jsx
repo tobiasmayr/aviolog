@@ -7,8 +7,13 @@ import {
   importFlights,
   buildExportZip,
   clearLocalStore,
-  getConfig,
-  setConfig,
+  getActiveConnection,
+  listProviders,
+  getProviderLabel,
+  getProviderCredentials,
+  setProviderCredentials,
+  selectProvider,
+  disconnectProvider,
   clearConfig,
   isStale,
   readCachedFlights,
@@ -514,11 +519,11 @@ function LocalPanel({ onConnect, onErase }) {
   )
 }
 
-// Connection settings shown under the summary table: which repo the logbook
-// comes from, a field to swap the PAT, export, and disconnect (drops the
-// token — never the local data).
+// Connection settings shown under the summary table: which provider the
+// logbook comes from, a field to swap the token, export, and disconnect
+// (drops the active provider's credentials — never the local data).
 function RepoPanel({ onUpdated, onDisconnect }) {
-  const { repo } = getConfig()
+  const conn = getActiveConnection()
   const [pat, setPat] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -544,26 +549,29 @@ function RepoPanel({ onUpdated, onDisconnect }) {
     setUpdated(false)
     // Swap the token and validate it by loading the logbook. It is only
     // kept if it works: an auth error puts the previous token back.
-    const prev = getConfig()
-    setConfig({ pat: next, repo: prev.repo })
+    const prev = getProviderCredentials(conn.id)
+    setProviderCredentials(conn.id, { ...prev, pat: next })
     try {
       await listFlights()
       setPat('')
       setUpdated(true)
       onUpdated()
     } catch (err) {
-      setConfig(prev)
+      setProviderCredentials(conn.id, prev)
       setError(err.message)
     } finally {
       setBusy(false)
     }
   }
 
+  if (!conn) return null
+
   return (
     <form class="add-form repo-panel" onSubmit={submit}>
       <h2>Connection</h2>
       <p class="muted">
-        Repo <code>{repo || '—'}</code> · token stored only in this browser
+        {conn.provider.label} · repo <code>{conn.config.repo || '—'}</code> ·
+        token stored only in this browser
       </p>
       {exportMsg && <p class="muted">{exportMsg}</p>}
       {error && <p class="error">{error}</p>}
@@ -721,7 +729,15 @@ function AddFlight({ onSaved, local }) {
   )
 }
 
-function ConnectGitHub({ onDone, onCancel }) {
+// Connect screen with provider selection: which backend to use (exactly one
+// provider is active at a time — selecting another switches away from the
+// current one, whose credentials stay stored and selectable), then that
+// provider's credentials. GitHub's fields are the only set so far; later
+// providers (issues #5–#8) add their own branch here and register in
+// lib/storage.js — the config layer needs no changes.
+function ConnectProvider({ onDone, onCancel }) {
+  const ids = listProviders()
+  const [providerId, setProviderId] = useState(ids[0] ?? '')
   const [pat, setPat] = useState('')
   const [repo, setRepo] = useState('')
   const [showPat, setShowPat] = useState(false)
@@ -733,53 +749,75 @@ function ConnectGitHub({ onDone, onCancel }) {
     setBusy(true)
     setError(null)
     try {
-      setConfig({ pat: pat.trim(), repo: repo.trim() })
+      setProviderCredentials(providerId, { pat: pat.trim(), repo: repo.trim() })
+      selectProvider(providerId) // the one active provider
       await listFlights() // validate the credentials by loading the logbook
       onDone()
     } catch (err) {
-      clearConfig()
+      // Drop the failed provider's credentials. Other stored providers stay
+      // stored and selectable; nothing takes over silently.
+      disconnectProvider(providerId)
       setError(err.message)
     } finally {
       setBusy(false)
     }
   }
 
+  const github = providerId === 'github'
+
   return (
     <form class="add-form" onSubmit={submit}>
-      <h2>Connect GitHub</h2>
-      <p class="muted">
-        Serverless logbook — this app talks to GitHub directly, no backend. Paste a
-        fine-grained PAT scoped to your logbook repo (Contents: Read &amp; write)
-        and the repo as <code>owner/repo</code>. Stored only in this browser.
-      </p>
+      <h2>Connect a provider</h2>
+      <label>
+        Provider
+        <select value={providerId} onInput={(e) => setProviderId(e.target.value)}>
+          {ids.map((id) => (
+            <option key={id} value={id}>
+              {getProviderLabel(id)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {github && (
+        <>
+          <p class="muted">
+            Serverless logbook — this app talks to GitHub directly, no backend. Paste a
+            fine-grained PAT scoped to your logbook repo (Contents: Read &amp; write)
+            and the repo as <code>owner/repo</code>. Stored only in this browser.
+          </p>
+          <label>
+            Fine-grained PAT
+            <input
+              type={showPat ? 'text' : 'password'}
+              value={pat}
+              onInput={(e) => setPat(e.target.value)}
+              placeholder="github_pat_…"
+              autocomplete="off"
+              autofocus
+            />
+          </label>
+          <label class="check">
+            <input type="checkbox" checked={showPat} onInput={(e) => setShowPat(e.target.checked)} />{' '}
+            show token
+          </label>
+          <label>
+            Logbook repo
+            <input
+              type="text"
+              value={repo}
+              onInput={(e) => setRepo(e.target.value)}
+              placeholder="owner/my-flight-log"
+              autocomplete="off"
+            />
+          </label>
+        </>
+      )}
       {error && <p class="error">{error}</p>}
-      <label>
-        Fine-grained PAT
-        <input
-          type={showPat ? 'text' : 'password'}
-          value={pat}
-          onInput={(e) => setPat(e.target.value)}
-          placeholder="github_pat_…"
-          autocomplete="off"
-          autofocus
-        />
-      </label>
-      <label class="check">
-        <input type="checkbox" checked={showPat} onInput={(e) => setShowPat(e.target.checked)} />{' '}
-        show token
-      </label>
-      <label>
-        Logbook repo
-        <input
-          type="text"
-          value={repo}
-          onInput={(e) => setRepo(e.target.value)}
-          placeholder="owner/my-flight-log"
-          autocomplete="off"
-        />
-      </label>
       <div class="row">
-        <button type="submit" disabled={busy || !pat.trim() || !repo.trim()}>
+        <button
+          type="submit"
+          disabled={busy || (github && (!pat.trim() || !repo.trim()))}
+        >
           {busy ? 'Connecting…' : 'Connect'}
         </button>
         {onCancel && (
@@ -831,7 +869,11 @@ export function App() {
   // the store pulled — and offline it just reports the pending count until
   // the connection is back.
   const runSync = useCallback(async () => {
-    const { pat, repo } = getConfig()
+    const conn = getActiveConnection()
+    // The sync engine is the git compare-and-swap engine (GitHub for now);
+    // other providers bring their own conflict model (issues #5–#8).
+    if (!conn || conn.id !== 'github') return
+    const { pat, repo } = conn.config
     if (!pat || !repo) return
     const cached = await readCachedFlights().catch(() => null)
     const pendingN = (cached || []).filter((f) => f.local).length
@@ -858,9 +900,9 @@ export function App() {
   }, [])
 
   const load = useCallback(() => {
-    const { pat, repo } = getConfig()
+    const conn = getActiveConnection()
     const localOnly =
-      (!pat || !repo) && localStorage.getItem('aviolog-local') === '1'
+      !conn && localStorage.getItem('aviolog-local') === '1'
     if (localOnly) {
       // Local-only mode: the working store is the logbook — no repo calls.
       setNeedsLogin(false)
@@ -911,11 +953,13 @@ export function App() {
     wasOnline.current = online
   }, [online, runSync])
 
-  // Disconnect drops the connection (token + repo) — the working store
-  // stays: local-only users land back in local mode, everyone else sees the
-  // connect screen with the cached flights read-only.
+  // Disconnect drops the active provider's credentials — the working store
+  // stays, and any other stored provider stays stored and selectable: local-
+  // only users land back in local mode, everyone else sees the connect screen
+  // with the cached flights read-only.
   const disconnect = () => {
-    clearConfig()
+    const conn = getActiveConnection()
+    if (conn) disconnectProvider(conn.id)
     setError(null)
     setQuery('')
     setStale(false)
@@ -951,8 +995,7 @@ export function App() {
 
   // Local-only mode: opted in and no provider configured. The store is the
   // logbook; the connect screen is one click away (summary page).
-  const { pat: cfgPat, repo: cfgRepo } = getConfig()
-  const configured = !!(cfgPat && cfgRepo)
+  const configured = !!getActiveConnection()
   const localMode = localFlag && !configured && !showConnect
 
   // Demo mode: not connected and the offline cache holds no real flights —
@@ -969,7 +1012,7 @@ export function App() {
     // Connect screen opened from local-only mode.
     view = (
       <div class="connect-view">
-        <ConnectGitHub
+        <ConnectProvider
           onDone={() => {
             setShowConnect(false)
             load()
@@ -986,7 +1029,7 @@ export function App() {
     // Both previews follow the list/table view toggle like the main view.
     view = (
       <div class="connect-view">
-        <ConnectGitHub onDone={load} />
+        <ConnectProvider onDone={load} />
         <button type="button" class="link-btn" onClick={useLocally}>
           or use on this device only
         </button>

@@ -31,6 +31,7 @@ import { loadFlights, createFlight as ghCreateFlight } from './github.js'
 
 export const githubProvider = {
   id: 'github',
+  label: 'GitHub repo',
 
   async load(config, cached) {
     const { flights, errors, shas } = await loadFlights(config.repo, config.pat, cached)
@@ -45,4 +46,22 @@ export const githubProvider = {
     const { blobSha, commit, ...rest } = created
     return { flight: rest, version: blobSha, revision: commit ?? null }
   },
+}
+
+// Registry of the providers this build knows — the connect flow lists these
+// and the config layer (lib/config.js) stores their credentials
+// provider-agnostically. Adding a provider (issues #5–#8: Dropbox, OneDrive,
+// Google Drive, WebDAV) is a one-line addition here: its credentials go
+// under `providers.<id>` in the config, its id becomes selectable, and its
+// label shows up in the connect flow — nothing GitHub-specific is assumed.
+export const providers = {
+  github: githubProvider,
+}
+
+export function getProvider(id) {
+  return providers[id] ?? null
+}
+
+export function providerIds() {
+  return Object.keys(providers)
 }

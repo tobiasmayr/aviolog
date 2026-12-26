@@ -1,6 +1,8 @@
 // Client-side data layer. No backend: the PWA talks to the storage backend
-// directly (GitHub with a fine-grained PAT in localStorage for now). Mirrors
-// the old Go-API surface (listFlights / getFlight) so App.jsx barely changes.
+// directly. Which backend is provider-agnostic: the connection state lives
+// in lib/config.js (per-provider credentials, exactly one active provider),
+// the providers themselves in lib/storage.js. Mirrors the old Go-API surface
+// (listFlights / getFlight) so App.jsx barely changes.
 //
 // Storage model (phases 1a + 1b):
 // - The IndexedDB working store (lib/idb.js) is the app's local copy of the
@@ -23,7 +25,15 @@
 // an instant first paint (stale-while-revalidate), and the provider refresh
 // skips files whose change token has not changed (GitHub: blob SHAs).
 
-import { githubProvider } from './lib/storage.js'
+import { getProvider, providerIds } from './lib/storage.js'
+import {
+  loadConfig,
+  setProviderConfig,
+  activateProvider,
+  getProviderConfig,
+  disconnectProvider as dropProviderCredentials,
+  clearConfig as wipeConfigStore,
+} from './lib/config.js'
 import { mergeRepoIntoStore } from './lib/sync.js'
 import {
   sortFlights,
@@ -44,40 +54,78 @@ import {
   setMeta,
 } from './lib/idb.js'
 
-const LS = { pat: 'aviolog-gh-pat', repo: 'aviolog-gh-repo' }
+// ---- configuration (provider-agnostic) -------------------------------------
+//
+// The connection state lives in lib/config.js: per-provider credentials with
+// exactly one active provider (the one-provider-at-a-time rule is enforced
+// there, including the migration off the legacy GitHub keys). This module
+// adds the app-level view on top: the active connection resolved against the
+// provider registry (lib/storage.js), and the connect/disconnect operations
+// the UI drives.
 
-// ---- configuration (PAT + repo) --------------------------------------------
-
-export function getConfig() {
-  return {
-    pat: localStorage.getItem(LS.pat) || '',
-    repo: localStorage.getItem(LS.repo) || '',
-  }
+// The one active connection: { id, provider, config } or null when nothing
+// is connected. `provider` is the registered provider object, `config` its
+// stored credentials. A stored config for a provider this build doesn't know
+// (e.g. after a downgrade) reads as no connection.
+export function getActiveConnection() {
+  const config = loadConfig()
+  if (!config?.provider) return null
+  const provider = getProvider(config.provider)
+  if (!provider) return null
+  const creds = config.providers[config.provider]
+  if (!creds) return null
+  return { id: config.provider, provider, config: creds }
 }
 
-export function setConfig({ pat, repo }) {
-  localStorage.setItem(LS.pat, pat)
-  localStorage.setItem(LS.repo, repo)
+// Provider ids this build can connect — the connect flow's choices.
+export function listProviders() {
+  return providerIds()
 }
 
-// Drops the connection (token + repo) — never the working store: the local
-// data belongs to the device. Erasing it is explicit (clearLocalStore).
+export function getProviderLabel(id) {
+  return getProvider(id)?.label ?? id
+}
+
+// Stored credentials for one provider (null when it has none), active or not.
+export function getProviderCredentials(id) {
+  return getProviderConfig(id)
+}
+
+// Store credentials for one provider — does not change which provider is
+// active. Use selectProvider() for that.
+export function setProviderCredentials(id, config) {
+  setProviderConfig(id, config)
+}
+
+// Make a provider with stored credentials the one active provider (throws
+// when it has none). Exactly one at a time: the config has a single
+// active-provider field.
+export function selectProvider(id) {
+  activateProvider(id)
+}
+
+// Drop one provider's credentials — never the working store: the local data
+// belongs to the device. If the dropped provider was active, nothing takes
+// over silently — the user picks the next one or stays local-only.
+export function disconnectProvider(id) {
+  dropProviderCredentials(id)
+  stale = false
+}
+
+// Wipe all connection state (every provider plus the legacy GitHub keys).
+// The working store is untouched — erasing it is explicit (clearLocalStore).
 export function clearConfig() {
-  localStorage.removeItem(LS.pat)
-  localStorage.removeItem(LS.repo)
+  wipeConfigStore()
   clearFlightCache() // legacy key, normally already retired by migration
   stale = false
 }
 
-// Provider config. Phase 0 is GitHub-only, so this stays PAT + repo; later
-// providers bring their own credentials (e.g. a Dropbox token) and this
-// grows per-provider shapes.
-function requireConfig() {
-  const { pat, repo } = getConfig()
-  if (!pat || !repo) {
+function requireConnection() {
+  const conn = getActiveConnection()
+  if (!conn) {
     throw Object.assign(new Error('not configured'), { status: 401 })
   }
-  return { pat, repo }
+  return conn
 }
 
 // ---- working store -----------------------------------------------------------
@@ -162,13 +210,13 @@ export async function readCachedFlights() {
 }
 
 export async function listFlights() {
-  const config = requireConfig()
+  const { provider, config } = requireConnection()
   const storeRecords = await readStore()
   try {
     // The provider diffs against the store: unchanged files are reused, only
     // changed/new ones are fetched (GitHub: typically 1 tree request, no
     // contents).
-    const { flights, errors, versions } = await githubProvider.load(config, {
+    const { flights, errors, versions } = await provider.load(config, {
       flights: storeRecords,
       shas: versionsFromRecords(storeRecords),
     })
@@ -200,8 +248,7 @@ export async function listFlights() {
 export async function getFlight(id) {
   const rec = await getFlightRecordSafe(id)
   if (rec) return rec
-  const { pat, repo } = getConfig()
-  if (pat && repo) {
+  if (getActiveConnection()) {
     await listFlights()
     const fresh = await getFlightRecordSafe(id)
     if (fresh) return fresh

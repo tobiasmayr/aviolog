@@ -13,9 +13,14 @@ own. It also runs fully offline on-device with no provider at all.
   `YYYY/`, holding YAML frontmatter (schema below). Corrections are new
   commits — git history is the audit trail.
 - **Storage providers:** the PWA reads and writes through a small provider
-  interface (`web/src/lib/storage.js`), so additional backends (device
-  storage, cloud drives) can plug in later; the git repo is the only one so
-  far.
+  interface (`web/src/lib/storage.js`), so additional backends (cloud drives,
+  WebDAV) can plug in later; the git repo is the only one so far. Connection
+  state is provider-agnostic (`web/src/lib/config.js`): each provider's
+  credentials are stored under its own key, exactly one provider is active at
+  a time (selecting another switches away — its credentials stay stored), and
+  connections made under the old GitHub-specific keys
+  (`aviolog-gh-pat`/`aviolog-gh-repo`) migrate automatically — no user gets
+  disconnected by the upgrade.
 - **App:** a Preact PWA (installable, service worker). Connect it to your
   logbook repo with a fine-grained PAT scoped to that repo (Contents:
   Read & write); the PAT stays in your browser's localStorage. Flights are
