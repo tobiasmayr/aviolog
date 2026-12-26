@@ -114,9 +114,14 @@ nav a.add-btn {
 main {
   margin-top: 0.5rem;
   /* Fills the viewport; the view containers inside handle their own
-     scrolling (fixed viewport: the page never scrolls). */
+     scrolling (fixed viewport: the page never scrolls). The overflow is a
+     fallback for views with natural height — the add-flight form and the
+     flight detail — so tall content scrolls instead of being clipped; the
+     container views (flights/summary/connect) fill main exactly and keep
+     their own scrollers, so this never double-scrolls them. */
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
 }
