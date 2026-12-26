@@ -48,10 +48,16 @@ async function run(store, mode, fn) {
     const t = db.transaction(store, mode)
     const req = fn(t.objectStore(store))
     let result
-    req.onsuccess = () => {
-      result = req.result
+    // The callback may queue operations without returning a request (the
+    // multi-put case): completion and errors then come from the transaction
+    // alone. A request error nobody handles still aborts the transaction,
+    // so t.onerror/t.onabort report it either way.
+    if (req) {
+      req.onsuccess = () => {
+        result = req.result
+      }
+      req.onerror = () => reject(req.error)
     }
-    req.onerror = () => reject(req.error)
     t.oncomplete = () => resolve(result)
     t.onerror = () => reject(t.error)
     t.onabort = () => reject(t.error)

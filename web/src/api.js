@@ -41,6 +41,7 @@ import {
   validateFlight,
   renderFrontmatter,
   flightPath,
+  FIELDS,
 } from './lib/logbook.js'
 import { availablePath } from './lib/github.js'
 import { readFlightCache, clearFlightCache } from './lib/cache.js'
@@ -48,6 +49,7 @@ import { zipStore } from './lib/zip.js'
 import {
   allFlightRecords,
   getFlightRecord,
+  deleteFlightRecord,
   putFlightRecords,
   clearAllFlightRecords,
   getMeta,
@@ -143,7 +145,9 @@ export function isStale() {
 let migrated = null
 
 function ensureMigrated() {
-  if (!migrated) migrated = migrateLegacy()
+  // Legacy cache first (it moves old-format records into the store), then
+  // the store is cleaned of anything the current schema can't handle.
+  if (!migrated) migrated = migrateLegacy().then(discardLegacyStoreRecords)
   return migrated
 }
 
@@ -164,6 +168,30 @@ async function migrateLegacy() {
     await setMeta('legacyMigrated', 1)
   } catch (e) {
     console.warn('aviolog: legacy cache migration failed:', e.message)
+  }
+}
+
+// One-time cleanup of records left over from the decimal-hours schema: any
+// store record with numeric duration fields is removed. Pending ones would
+// fail validation on push (the schema requires H:MM) and the fail-fast push
+// loop would block the whole sync; unsynced old-format flights are discarded
+// rather than migrated (the owner's call — they are happy to lose them).
+// Non-local ones are store remnants: a repo record of the same id comes back
+// in the new format on the next load. Records already on the H:MM schema are
+// kept and pushed normally. Exported for testing.
+const DURATION_KEYS = FIELDS.filter((f) => f.type === 'duration').map((f) => f.key)
+
+export async function discardLegacyStoreRecords() {
+  try {
+    if (await getMeta('legacyRecordsDiscarded')) return
+    const records = await allFlightRecords()
+    const stale = records.filter((r) =>
+      DURATION_KEYS.some((k) => typeof r[k] === 'number'),
+    )
+    for (const r of stale) await deleteFlightRecord(r.id)
+    await setMeta('legacyRecordsDiscarded', 1)
+  } catch (e) {
+    console.warn('aviolog: legacy store cleanup failed:', e.message)
   }
 }
 
