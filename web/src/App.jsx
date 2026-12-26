@@ -23,6 +23,13 @@ import { parseDuration } from './lib/logbook.js'
 import { unzipStore } from './lib/zip.js'
 import { SAMPLE_FLIGHTS } from './lib/samples.js'
 
+// Build identifier injected at build time (the `define` in vite.config.js):
+// the short git hash of the commit this bundle was built from. Compared
+// against the id recorded in localStorage on load — when they differ, the
+// service worker just delivered a new version (registerType: autoUpdate).
+const BUILD_ID = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'unknown'
+const BUILD_KEY = 'aviolog-build-id'
+
 // ---- helpers ---------------------------------------------------------------
 
 function useHashRoute() {
@@ -979,6 +986,26 @@ export function App() {
       return !v
     })
 
+  // "New version" toast: when this load runs a different build than the one
+  // recorded locally, the app was just reloaded onto a new version — confirm
+  // it briefly. A missing record (first run on this device) counts as a
+  // change too, so builds from before this feature existed get notified on
+  // their first update as well.
+  const [buildToast, setBuildToast] = useState(false)
+  useEffect(() => {
+    let prev
+    try {
+      prev = localStorage.getItem(BUILD_KEY)
+      localStorage.setItem(BUILD_KEY, BUILD_ID)
+    } catch {
+      return // storage unavailable: nothing to compare against
+    }
+    if (prev === BUILD_ID) return
+    setBuildToast(true)
+    const t = setTimeout(() => setBuildToast(false), 4000)
+    return () => clearTimeout(t)
+  }, [])
+
   // Sync engine (phase 1b): push locally-created records to the configured
   // provider. No-op without pending records — listFlights() already keeps
   // the store pulled — and offline it just reports the pending count until
@@ -1295,6 +1322,11 @@ export function App() {
         {error && <p class="error">{error}</p>}
         {view}
       </main>
+      {buildToast && (
+        <div class="toast" role="status" onClick={() => setBuildToast(false)}>
+          Updated to a new version
+        </div>
+      )}
     </div>
   )
 }

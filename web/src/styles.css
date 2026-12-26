@@ -564,3 +564,33 @@ main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* ---- build-update toast: "Updated to a new version" ----------------------- */
+
+/* Fixed above the content (and the iOS home indicator), auto-dismissed by
+   App.jsx after a few seconds or on tap. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  z-index: 100;
+  cursor: pointer;
+  animation: toast-in 0.25s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}

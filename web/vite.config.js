@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -6,8 +7,27 @@ import { VitePWA } from 'vite-plugin-pwa'
 // '/aviolog/' for the GitHub Pages project site. Set via AVIOLOG_BASE.
 const base = process.env.AVIOLOG_BASE || '/'
 
+// Build identifier injected into the bundle (App.jsx compares it against the
+// id recorded in localStorage to show the "new version" toast): the short git
+// hash of the commit being built, falling back to a timestamp when git is
+// unavailable (tarball builds, shallow exports without HEAD).
+function buildId() {
+  try {
+    return execSync('git rev-parse --short HEAD', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim()
+  } catch {
+    return new Date().toISOString()
+  }
+}
+
 export default defineConfig({
   base,
+  define: {
+    __BUILD_ID__: JSON.stringify(buildId()),
+  },
   plugins: [
     preact(),
     VitePWA({
