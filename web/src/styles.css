@@ -263,6 +263,39 @@ main {
   font-weight: 600;
 }
 
+/* Stale-flight resolution under the detail-view banner: the flight is gone
+   from the repo (flagged on a complete pull — sync never deletes); the
+   user's way out is a confirmed, local-only removal (api.js
+   removeStaleFlight). Danger-button look matches the form's .danger. */
+.stale-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.stale-actions p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.stale-actions button.danger {
+  background: transparent;
+  border: 1px solid var(--error);
+  color: var(--error);
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stale-actions button.danger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .empty,
 .loading {
   color: var(--muted);

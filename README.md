@@ -34,8 +34,18 @@ own. It also runs fully offline on-device with no provider at all.
   are a compare-and-swap on the repo HEAD: if the remote moved since the
   working copy was last synced, the engine pulls first and re-applies the
   pending flights on top — identical flights dedupe, path collisions get the
-  `-2` suffix, and local data is never overwritten. A pending count of zero
-  with no error means *synced* (the quiet state — no strip).
+  `-2` suffix, and local data is never overwritten. When a complete pull
+  finds a flight missing from the repo — deleted remotely, or lost to a
+  history rewrite — the record is **kept and flagged *stale*** (a red
+  stripe in the list, a "Not in your repo" banner on the detail view);
+  sync never deletes, and the flag clears on its own if the flight
+  reappears in the repo. Stale flights still show in the list and summary
+  and are included in exports until removed — removal is the explicit way
+  out: the detail view offers a confirmed **Remove from this device**
+  action (local-only, since the repo is already gone of the flight).
+  Full edit/delete support for repo flights is a later phase (#10). A
+  pending count of zero with no error means *synced* (the quiet state —
+  no strip).
 - **Local working store:** every flight is mirrored into an IndexedDB store
   (`web/src/lib/idb.js`) — the app's local copy of the logbook and its only
   local persistence. Browsing works fully offline from it (the app flags when

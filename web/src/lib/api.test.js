@@ -5,8 +5,15 @@ import assert from 'node:assert/strict'
 import { makeFakeIndexedDB } from './fake-idb.js'
 
 globalThis.indexedDB = makeFakeIndexedDB()
+// Minimal localStorage stand-in so api.js's migration path (which reads the
+// legacy flight cache) runs quietly under node instead of warning.
+globalThis.localStorage = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+}
 
-const { discardLegacyStoreRecords } = await import('../api.js')
+const { discardLegacyStoreRecords, removeStaleFlight } = await import('../api.js')
 const { putFlightRecords, allFlightRecords, getMeta } = await import('./idb.js')
 
 // A record as the old (decimal-hours) app left it in the store: duration
@@ -82,4 +89,46 @@ test('discardLegacyStoreRecords removes old-format records once', async () => {
     (await allFlightRecords()).map((r) => r.id),
     [freshRecord.id],
   )
+})
+
+// ---- stale-flight resolution (issue #9) ------------------------------------
+// removeStaleFlight is the user's confirmed way out of a `stale` flag (set
+// by mergeRepoIntoStore on a complete pull): a local-only removal, guarded
+// to records the last complete pull found gone from the repo.
+
+test('removeStaleFlight removes a stale record from the store', async () => {
+  const gone = {
+    ...freshRecord,
+    id: '2025-05-01-c172-g-oabc-eglf-egll',
+    path: '2025/2025-05-01-c172-g-oabc-eglf-egll.md',
+    local: false,
+    stale: true,
+  }
+  await putFlightRecords([gone, freshRecord])
+
+  await removeStaleFlight(gone.id)
+
+  const ids = (await allFlightRecords()).map((r) => r.id)
+  assert.ok(!ids.includes(gone.id))
+  assert.ok(ids.includes(freshRecord.id)) // the healthy record is untouched
+})
+
+test('removeStaleFlight refuses pending locals and records still in the repo', async () => {
+  const pending = { ...freshRecord, id: 'pend', local: true }
+  const pendingStaleFlagged = { ...freshRecord, id: 'pend2', local: true, stale: true }
+  const synced = { ...freshRecord, id: 'synced', local: false }
+  await putFlightRecords([pending, pendingStaleFlagged, synced])
+
+  // Pending work is the device's own — never removable via this path, even
+  // if a stale flag somehow sat on it; a record the repo still holds is not
+  // stale either. Both guards throw and delete nothing.
+  await assert.rejects(removeStaleFlight('pend'), /not flagged/)
+  await assert.rejects(removeStaleFlight('pend2'), /not flagged/)
+  await assert.rejects(removeStaleFlight('synced'), /not flagged/)
+  const ids = (await allFlightRecords()).map((r) => r.id)
+  for (const id of ['pend', 'pend2', 'synced']) assert.ok(ids.includes(id))
+})
+
+test('removeStaleFlight 404s on an unknown id', async () => {
+  await assert.rejects(removeStaleFlight('no-such-flight'), (e) => e.status === 404)
 })

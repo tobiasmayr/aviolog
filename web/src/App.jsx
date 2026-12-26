@@ -4,6 +4,7 @@ import {
   listFlights,
   getFlight,
   addLocalFlight,
+  removeStaleFlight,
   importFlights,
   buildExportZip,
   clearLocalStore,
@@ -246,10 +247,13 @@ function FlightTable({ flights, readOnly = false }) {
 
 // samples: optional sample flights (demo mode). When provided, a matching
 // id resolves locally from the samples without any network call, so sample
-// rows are browsable before a repo is connected.
-function FlightDetail({ id, samples }) {
+// rows are browsable before a repo is connected. onRemoved: called after a
+// stale flight is removed from the device (App reloads the list).
+function FlightDetail({ id, samples, onRemoved }) {
   const [flight, setFlight] = useState(null)
   const [error, setError] = useState(null)
+  const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState(null)
 
   useEffect(() => {
     const sample = samples && samples.find((f) => f.id === id)
@@ -310,6 +314,47 @@ function FlightDetail({ id, samples }) {
       {state && (
         <div class={`flight-state-banner ${state.cls}`} title={state.title}>
           {state.label}
+        </div>
+      )}
+      {flight.stale && !flight.local && (
+        // Stale flight (gone from the repo on a complete pull — sync flags,
+        // never deletes): offer the user's way out, a confirmed local-only
+        // removal. See removeStaleFlight in api.js and the README's Sync
+        // section for the resolution.
+        <div class="stale-actions">
+          <p class="muted">
+            This flight is no longer in your repo — it was deleted there, or
+            the repo moved to an older history. It stays on this device (and
+            in exports) until you remove it; removing it does not change
+            your repo.
+          </p>
+          {removeError && <p class="error">{removeError}</p>}
+          <button
+            type="button"
+            class="danger"
+            disabled={removing}
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  `Remove ${flight.date} ${flight.departure}→${flight.arrival} from this device? It is no longer in your repo — removing it does not change your repo.`,
+                )
+              )
+                return
+              setRemoving(true)
+              setRemoveError(null)
+              try {
+                await removeStaleFlight(flight.id)
+                onRemoved?.()
+                window.location.hash = '#/'
+              } catch (e) {
+                setRemoveError(e.message)
+              } finally {
+                setRemoving(false)
+              }
+            }}
+          >
+            {removing ? 'Removing…' : 'Remove from this device'}
+          </button>
         </div>
       )}
       {fromSamples && (
@@ -1261,7 +1306,9 @@ export function App() {
       </div>
     )
   } else if (route.startsWith('#/flight/')) {
-    view = <FlightDetail id={route.slice('#/flight/'.length)} />
+    view = (
+      <FlightDetail id={route.slice('#/flight/'.length)} onRemoved={load} />
+    )
   } else if (route === '#/summary') {
     view = flights ? (
       <>

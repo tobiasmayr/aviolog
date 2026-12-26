@@ -321,6 +321,32 @@ export async function addLocalFlight(flight) {
   return full
 }
 
+// Remove a stale flight — one a complete pull found gone from the repo
+// (flagged `stale` by lib/sync.js, e.g. deleted remotely or lost to a
+// history rewrite). Local-only: the record is already gone from the repo,
+// so there is nothing to push — the flight just leaves this device's
+// store. The UI confirms before calling this; sync itself never deletes.
+// General edit/delete support for repo flights is issue #10.
+//
+// Refreshes through the provider first when connected, so a flight that
+// has come back in the repo (the pull clears the flag) is not removed.
+export async function removeStaleFlight(id) {
+  if (getActiveConnection()) {
+    await listFlights().catch(() => {}) // best-effort refresh of the flags
+  }
+  const rec = await getFlightRecordSafe(id)
+  if (!rec) throw Object.assign(new Error(`flight ${id} not found`), { status: 404 })
+  if (rec.local || !rec.stale) {
+    // Pending work is never removed this way (it is the device's own), and
+    // neither is a record the last complete pull still finds in the repo.
+    throw Object.assign(
+      new Error('this flight is not flagged as removed from your repo'),
+      { status: 409 },
+    )
+  }
+  await deleteFlightRecord(id)
+}
+
 // Import markdown files into the working store: merges by id — files already
 // present are skipped, new flights get a disambiguated path. `files` is
 // [{ name, text }]; name is the file name or an in-zip path. Returns a
