@@ -88,21 +88,24 @@ function flightState(f) {
   if (f.conflict)
     return {
       cls: 'state-conflict',
+      label: 'Sync conflict',
       title:
         'Sync conflict: a different flight in your repo uses this flight’s identity — kept locally, syncs under a new path',
     }
   if (f.stale)
     return {
       cls: 'state-stale',
+      label: 'Not in your repo',
       title: 'No longer in your repo (deleted remotely) — kept on this device',
     }
   if (f.local)
     return {
       cls: 'state-pending',
+      label: 'Not yet synced',
       title: 'Not yet synced — waiting to push to your repo',
     }
   if (f.updatedAt && Date.now() - f.updatedAt <= RECENT_SYNC_MS)
-    return { cls: 'state-synced', title: 'Synced recently' }
+    return { cls: 'state-synced', label: 'Synced recently', title: 'Synced recently' }
   return null
 }
 
@@ -296,6 +299,7 @@ function FlightDetail({ id, samples }) {
   ].filter(([k, v]) => k === 'Total' || (v !== undefined && v !== null && v !== '' && v !== 0 && v !== '–' && parseDuration(v) !== 0))
 
   const fromSamples = !!(samples && flight && samples.some((f) => f.id === flight.id))
+  const state = flightState(flight)
 
   return (
     <div>
@@ -303,6 +307,11 @@ function FlightDetail({ id, samples }) {
       <h2>
         {flight.departure} → {flight.arrival}
       </h2>
+      {state && (
+        <div class={`flight-state-banner ${state.cls}`} title={state.title}>
+          {state.label}
+        </div>
+      )}
       {fromSamples && (
         <p class="muted">Sample flight — demo data, not from your logbook.</p>
       )}

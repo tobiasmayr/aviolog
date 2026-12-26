@@ -250,6 +250,19 @@ main {
   border-left: 4px solid var(--stripe);
 }
 
+/* The same state as a banner on the flight detail view: the state colour
+   is the background, with the theme's dark-on-coloured text (as the add
+   buttons use). The state class supplies --stripe. */
+.flight-state-banner {
+  background: var(--stripe);
+  color: #04121f;
+  border-radius: var(--radius);
+  padding: 0.4rem 0.9rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .empty,
 .loading {
   color: var(--muted);
