@@ -644,6 +644,29 @@ function padClock(s) {
   return m ? `${m[1].padStart(2, '0')}:${m[2].padStart(2, '0')}` : s
 }
 
+// Normalise a loosely typed time when the field loses focus: insert/pad the
+// colon so "625" -> "06:25" (clock, padHours) or "6:25" (duration), and
+// "1:5" -> "1:05". Anything else is left for validation to report.
+function normalizeTime(s, padHours) {
+  const t = s.trim()
+  if (!t) return s
+  let h
+  let min
+  const colon = t.match(/^(\d{1,2}):(\d{1,2})$/)
+  if (colon) {
+    h = colon[1]
+    min = colon[2]
+  } else {
+    const digits = t.match(/^(\d{1,4})$/)
+    if (!digits) return s
+    const d = digits[1]
+    min = d.length > 2 ? d.slice(-2) : d.padStart(2, '0')
+    h = d.length > 2 ? d.slice(0, -2) : ''
+  }
+  if (padHours) h = h.padStart(2, '0')
+  return `${h || '0'}:${min.padStart(2, '0')}`
+}
+
 function AddFlight({ onSaved, local }) {
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState(null)
@@ -655,6 +678,10 @@ function AddFlight({ onSaved, local }) {
   // them again so a paste can never sneak through lower-case.
   const setUpper = (key) => (e) =>
     setForm({ ...form, [key]: e.target.value.toUpperCase() })
+  // On blur, normalise loosely typed times to canonical H:MM / HH:MM
+  // ("625" -> "06:25", "1:5" -> "1:05"); submit normalises again as a fallback.
+  const setNormalized = (key, padHours) => (e) =>
+    setForm({ ...form, [key]: normalizeTime(e.target.value, padHours) })
 
   // The total is computed, never entered — the schema's breakdown identity,
   // total = pic + copilot + dual + fi. Invalid durations read as 0 for the
@@ -684,7 +711,7 @@ function AddFlight({ onSaved, local }) {
       date: form.date,
       departure: form.departure.trim().toUpperCase(),
       arrival: form.arrival.trim().toUpperCase(),
-      aircraft_type: form.aircraft_type.trim(),
+      aircraft_type: form.aircraft_type.trim().toUpperCase(),
       registration: form.registration.trim().toUpperCase(),
       total,
       pic: hours('pic'),
@@ -720,7 +747,11 @@ function AddFlight({ onSaved, local }) {
     </label>
   )
 
-  const durationField = (label, key) => field(label, key, { placeholder: 'H:MM' })
+  const durationField = (label, key) =>
+    field(label, key, {
+      placeholder: 'H:MM',
+      onBlur: setNormalized(key, false),
+    })
 
   return (
     <form class="add-form" onSubmit={submit}>
@@ -759,15 +790,26 @@ function AddFlight({ onSaved, local }) {
         {field('Departure time (zulu)', 'departure_time', {
           required: true,
           placeholder: '06:25',
+          onBlur: setNormalized('departure_time', true),
         })}
         {field('Arrival time (zulu)', 'arrival_time', {
           required: true,
           placeholder: '07:25',
+          onBlur: setNormalized('arrival_time', true),
         })}
       </div>
       <div class="row">
-        {field('Aircraft type', 'aircraft_type', { required: true, placeholder: 'C172' })}
-        {field('Registration', 'registration', { required: true, placeholder: 'G-ABCD', maxlength: 10 })}
+        {field('Aircraft type', 'aircraft_type', {
+          required: true,
+          placeholder: 'C172',
+          onInput: setUpper('aircraft_type'),
+        })}
+        {field('Registration', 'registration', {
+          required: true,
+          placeholder: 'G-ABCD',
+          maxlength: 10,
+          onInput: setUpper('registration'),
+        })}
       </div>
       <div class="row">
         {durationField('PIC (h)', 'pic')}
